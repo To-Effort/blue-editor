@@ -27,7 +27,7 @@ import {
   refreshEditorImages,
   SmartClipboard,
 } from './extensions';
-import { Highlight, Superscript, Subscript, Underline, FrontMatter, Toc, FootnoteRef, FootnoteDef } from './typoraExtensions';
+import { Highlight, Superscript, Subscript, Underline, DefinitionList, DefinitionTerm, DefinitionDescription, ParagraphAlign, FrontMatter, Toc, FootnoteRef, FootnoteDef } from './typoraExtensions';
 import { inTableCell } from './mermaidInsert';
 import { isMermaidLanguage } from '../services/mermaid';
 import { readDiagramTheme } from '../services/mermaidTheme';
@@ -329,7 +329,15 @@ export function createBlueEditor(opts: EditorHostOptions) {
       }),
       Link.extend({
         addAttributes() {
-          return { ...this.parent?.(), title: textAttribute('title') };
+          return {
+            ...this.parent?.(),
+            title: textAttribute('title'),
+            autolink: {
+              default: false,
+              rendered: false,
+              parseHTML: (el: HTMLElement) => el.hasAttribute('data-autolink'),
+            },
+          };
         },
       }).configure({
         openOnClick: false,
@@ -369,6 +377,10 @@ export function createBlueEditor(opts: EditorHostOptions) {
       Superscript,
       Subscript,
       Underline,
+      DefinitionList,
+      DefinitionTerm,
+      DefinitionDescription,
+      ParagraphAlign,
       FrontMatter,
       Toc,
       FootnoteRef,

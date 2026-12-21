@@ -111,6 +111,21 @@ const SLASH_ITEMS: SlashItem[] = [
     run: (ed) => ed.chain().focus().toggleTaskList().run(),
   },
   {
+    id: 'definitionList',
+    icon: 'file',
+    title: '定义列表',
+    desc: '术语加解释，适合词条与注释',
+    kbd: ': ',
+    keywords: 'definition deflist dl 定义 列表 dingyi liebiao',
+    run: (ed) => ed.chain().focus().insertContent({
+      type: 'definitionList',
+      content: [
+        { type: 'definitionTerm', content: [{ type: 'text', text: '术语' }] },
+        { type: 'definitionDescription', content: [{ type: 'text', text: '在这里写定义' }] },
+      ],
+    }).run(),
+  },
+  {
     id: 'quote',
     icon: 'quote',
     title: '引用块',

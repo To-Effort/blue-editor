@@ -296,7 +296,7 @@ describe('editorJsonToMarkdown', () => {
     expect(root.querySelector('li[data-checked="true"] a')?.getAttribute('href')).toBe('docs/guide.md');
   });
 
-  it('空文档返回空串，图片宽度属性不影响 Markdown 输出', () => {
+  it('空文档返回空串，图片尺寸/居中属性往返输出', () => {
     expect(editorJsonToMarkdown({ type: 'doc', content: [] })).toBe('');
     expect(
       editorJsonToMarkdown({
@@ -304,9 +304,16 @@ describe('editorJsonToMarkdown', () => {
         content: [
           {
             type: 'image',
-            attrs: { src: 'https://example.com/p.png', alt: '图', width: 320 },
+            attrs: { src: 'https://example.com/p.png', alt: '图', width: 320, height: 200, align: 'center' },
           },
         ],
+      })
+    ).toBe('![图](https://example.com/p.png){width=320,height=200,align=center}\n');
+    // 无尺寸属性时保持简洁语法。
+    expect(
+      editorJsonToMarkdown({
+        type: 'doc',
+        content: [{ type: 'image', attrs: { src: 'https://example.com/p.png', alt: '图' } }],
       })
     ).toBe('![图](https://example.com/p.png)\n');
   });

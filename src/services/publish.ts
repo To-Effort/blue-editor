@@ -631,6 +631,12 @@ async function wordImage(n: JSONContent, path: string | null): Promise<ImageRun 
       } finally { URL.revokeObjectURL(img.src); }
     }
     if (!width || !height) throw new Error();
+    // 用户在编辑器里设定的宽度优先；按原始宽高比推算高度，再套用页面安全缩放。
+    const attrW = Number(n.attrs?.width);
+    if (Number.isFinite(attrW) && attrW >= 8 && attrW <= 2000) {
+      height = Math.round(height * (attrW / width));
+      width = attrW;
+    }
     const scale = Math.min(1, 560 / width, 800 / height);
     return new ImageRun({ type, data, transformation: { width: width * scale, height: height * scale } });
   } catch {
@@ -785,15 +791,18 @@ function wordBlocks(
         new Paragraph({
           heading: HEADING_LEVELS[lv],
           indent,
+          alignment: cellAlignment(n.attrs?.align),
           children: [...marker, ...runsFromInline(images, n.content)],
           spacing: { before: 240, after: 120 },
         })
       );
     } else if (n.type === 'paragraph' || n.type === 'image') {
+      // 对齐优先级：节点自身 align（段落/标题/图片）> 表格单元格对齐。
+      const align = n.attrs?.align || cellAlign;
       children.push(
         new Paragraph({
           indent,
-          alignment: cellAlign,
+          alignment: cellAlignment(align),
           children: [...marker, ...runsFromInline(images, n.type === 'image' ? [n] : n.content)],
           spacing: { after: 140, line: 340 },
         })

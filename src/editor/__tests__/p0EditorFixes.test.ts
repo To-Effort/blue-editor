@@ -249,7 +249,7 @@ it('H05 行首和行内转义重载后保持普通正文', () => {
   const body = literals.map(text => text.replace(/[#>+.*_~`[\]$-]/g, '\\$&')).join('\n\n');
   const { host, before } = roundTrip(body);
   expect(host.editor.getJSON()).toEqual(before);
-  expect(host.editor.getJSON().content?.slice(1)).toEqual(literals.map(text => ({ type: 'paragraph', content: [{ type: 'text', text }] })));
+  expect(host.editor.getJSON().content?.slice(1)).toEqual(literals.map(text => ({ type: 'paragraph', attrs: { align: undefined }, content: [{ type: 'text', text }] })));
 });
 
 it('H05 普通文本、已有格式、代码、公式和原始 HTML 不多加反斜杠', () => {

@@ -1,6 +1,6 @@
 // Typora 风格语法的 TipTap 扩展：高亮标记、YAML 元数据、目录占位、脚注引用与定义、表格列对齐
 
-import { Mark, mergeAttributes, Node } from '@tiptap/core';
+import { Extension, Mark, markInputRule, mergeAttributes, Node } from '@tiptap/core';
 import type { Editor } from '@tiptap/core';
 import { closeHistory } from '@tiptap/pm/history';
 import { decodeRawHtmlB64 } from '../services/markdown';
@@ -31,11 +31,27 @@ export const Highlight = Mark.create({
       'Mod-Shift-H': () => this.editor.commands.toggleMark(this.name),
     };
   },
+
+  addInputRules() {
+    // 输入 ==文字== 即时转高亮。守卫与 Markdown 解析层一致：
+    // 内容不跨行、不以空白开头/结尾；ASCII 字母数字紧邻的 == 视为比较符（a==b==c 不转），中文紧邻允许。
+    return [markInputRule({
+      find: /(?<![A-Za-z0-9_=])==(?=\S)((?:[^=\n]|=(?!=))*?[^\s=])==(?![A-Za-z0-9_=])/u,
+      type: this.type,
+    })];
+  },
 });
 
 /** Typora 扩展语法的通用行内 Mark：^上标^、~下标~、++下划线++。
- *  parseHTML 精确匹配 data-type，避免与脚注 <sup data-type="footnote-ref"> 串味。 */
-function createTyporaMark(name: 'superscript' | 'subscript' | 'underline', tag: 'sup' | 'sub' | 'u', shortcut: string) {
+ *  parseHTML 精确匹配 data-type，避免与脚注 <sup data-type="footnote-ref"> 串味。
+ *  inputRule 让输入定界符时即时转换，守卫与 Markdown 解析层（INLINE_MARK_SPECS）保持一致。
+ *  与高亮不同：上标/下标允许 ASCII 紧邻（x^2^、H~2~O 是常见写法），仅排除脚注 [^、删除线 ~~、连续 ++。 */
+function createTyporaMark(
+  name: 'superscript' | 'subscript' | 'underline',
+  tag: 'sup' | 'sub' | 'u',
+  shortcut: string,
+  inputRule: RegExp,
+) {
   return Mark.create({
     name,
     parseHTML() {
@@ -47,12 +63,74 @@ function createTyporaMark(name: 'superscript' | 'subscript' | 'underline', tag: 
     addKeyboardShortcuts() {
       return { [shortcut]: () => this.editor.commands.toggleMark(name) };
     },
+    addInputRules() {
+      return [markInputRule({ find: inputRule, type: this.type })];
+    },
   });
 }
 
-export const Superscript = createTyporaMark('superscript', 'sup', 'Mod-Shift-.');
-export const Subscript = createTyporaMark('subscript', 'sub', 'Mod-Shift-,');
-export const Underline = createTyporaMark('underline', 'u', 'Mod-Shift-U');
+// 正则守卫对应 markdown.ts 的 INLINE_MARK_SPECS：
+// - 起始符前排除 blockBefore（[^ / ~~ / 连续 +）；上标额外排除紧邻 ^。
+// - (?=\S) 内容首字符非空白；捕获组末字符非空白；内容不跨行、不含自身定界符。
+// - 结束符后排除 blockAfter（连续 ^ / ~~ / 连续 +）；$ 锚定光标位置，只在输完闭合符时触发。
+export const Superscript = createTyporaMark(
+  'superscript', 'sup', 'Mod-Shift-.',
+  /(?<![\^\[])\^(?=\S)([^\^\n]*[^\s\^])\^(?!\^)$/u,
+);
+export const Subscript = createTyporaMark(
+  'subscript', 'sub', 'Mod-Shift-,',
+  /(?<!~)~(?!~)(?=\S)([^~\n]*[^\s~])~(?!~)$/u,
+);
+export const Underline = createTyporaMark(
+  'underline', 'u', 'Mod-Shift-U',
+  /(?<!\+)\+\+(?=\S)([^\+\n]*[^\s\+])\+\+(?!\+)$/u,
+);
+
+/** 定义列表：术语 + 一条或多条定义，对应 Markdown 的「术语\n: 定义」 */
+export const DefinitionTerm = Node.create({
+  name: 'definitionTerm',
+  group: 'block',
+  content: 'inline*',
+  parseHTML() { return [{ tag: 'dt' }]; },
+  renderHTML({ HTMLAttributes }) { return ['dt', mergeAttributes(HTMLAttributes), 0]; },
+});
+
+export const DefinitionDescription = Node.create({
+  name: 'definitionDescription',
+  group: 'block',
+  content: 'inline*',
+  parseHTML() { return [{ tag: 'dd' }]; },
+  renderHTML({ HTMLAttributes }) { return ['dd', mergeAttributes(HTMLAttributes), 0]; },
+});
+
+export const DefinitionList = Node.create({
+  name: 'definitionList',
+  group: 'block',
+  content: '(definitionTerm definitionDescription+)+',
+  parseHTML() { return [{ tag: 'dl', priority: 51 }]; },
+  renderHTML({ HTMLAttributes }) { return ['dl', mergeAttributes(HTMLAttributes), 0]; },
+});
+
+/** 段落/标题对齐：用全局属性给 paragraph 与 heading 加 align，无需关闭 StarterKit 节点。 */
+export const ParagraphAlign = Extension.create({
+  name: 'paragraphAlign',
+  addGlobalAttributes() {
+    return [{
+      types: ['paragraph', 'heading'],
+      attributes: {
+        align: {
+          // 默认 undefined 而非 null：ProseMirror 不存储 undefined 属性，未设置对齐的段落 JSON 保持干净。
+          default: undefined,
+          parseHTML: (el: HTMLElement) => {
+            const match = /text-align\s*:\s*(left|center|right)/i.exec(el.getAttribute('style') || '');
+            return match ? match[1].toLowerCase() : (el.getAttribute('data-align') || undefined);
+          },
+          renderHTML: (attrs: Record<string, unknown>) => attrs.align ? { 'data-align': attrs.align, style: `text-align:${attrs.align}` } : {},
+        },
+      },
+    }];
+  },
+});
 
 /** YAML front matter：文档开头 --- 包裹的元数据，提供轻量的原位编辑 */
 export const FrontMatter = Node.create({

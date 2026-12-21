@@ -803,6 +803,16 @@ export const ResizableImage = Image.extend<ImageOptions & { getDocPath?: () => s
         parseHTML: (el) => el.getAttribute('width') || el.style.width || null,
         renderHTML: (attrs) => (attrs.width ? { width: attrs.width } : {}),
       },
+      height: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('height') || el.style.height || null,
+        renderHTML: (attrs) => (attrs.height ? { height: attrs.height } : {}),
+      },
+      align: {
+        default: null,
+        parseHTML: (el) => el.getAttribute('data-align') || el.getAttribute('align') || null,
+        renderHTML: (attrs) => (attrs.align ? { 'data-align': attrs.align } : {}),
+      },
     };
   },
 
@@ -821,6 +831,11 @@ export const ResizableImage = Image.extend<ImageOptions & { getDocPath?: () => s
         img.alt = String(n.attrs.alt || '');
         if (n.attrs.width) img.style.width = `${parseInt(String(n.attrs.width), 10)}px`;
         else img.style.width = '';
+        if (n.attrs.height) img.style.height = `${parseInt(String(n.attrs.height), 10)}px`;
+        else img.style.height = '';
+        const align = String(n.attrs.align || '');
+        wrap.classList.toggle('img-align-center', align === 'center');
+        wrap.classList.toggle('img-align-right', align === 'right');
       };
       applySrc(node);
 

@@ -385,3 +385,70 @@ describe('Typora 扩展语法：^上标^、~下标~、++下划线++', () => {
     expect(root.querySelector('[data-latex]')?.getAttribute('data-latex')).toBe('\\ce{H2O + CO2 -> H2CO3}');
   });
 });
+
+describe('定义列表、裸链接、图片属性与段落对齐', () => {
+  it('定义列表解析成 dl/dt/dd，多个术语与定义都能识别', () => {
+    const root = fragment(markdownToEditorHtml('术语A\n: 定义A1\n: 定义A2\n术语B\n: 定义B'));
+    const dl = root.querySelector('dl');
+    expect(dl).not.toBeNull();
+    expect([...dl!.querySelectorAll('dt')].map(el => el.textContent)).toEqual(['术语A', '术语B']);
+    expect([...dl!.querySelectorAll('dd')].map(el => el.textContent)).toEqual(['定义A1', '定义A2', '定义B']);
+  });
+
+  it('普通段落不会被误判为定义列表', () => {
+    const root = fragment(markdownToEditorHtml('普通段落一\n普通段落二'));
+    expect(root.querySelector('dl')).toBeNull();
+  });
+
+  it('裸 URL 自动链接带 data-autolink 标记，序列化还原成裸文本', () => {
+    const md = '访问 https://example.com 结束';
+    const root = fragment(markdownToEditorHtml(md));
+    const a = root.querySelector('a[data-autolink="1"]');
+    expect(a?.getAttribute('href')).toBe('https://example.com');
+    const doc: JsonDoc = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [
+        { type: 'text', text: '访问 ' },
+        { type: 'text', text: 'https://example.com', marks: [{ type: 'link', attrs: { href: 'https://example.com', autolink: true } }] },
+        { type: 'text', text: ' 结束' },
+      ] }],
+    };
+    expect(editorJsonToMarkdown(doc).trim()).toBe(md);
+    // 手动写的链接仍保留完整语法
+    const manual: JsonDoc = {
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [
+        { type: 'text', text: '链接', marks: [{ type: 'link', attrs: { href: 'https://example.com' } }] },
+      ] }],
+    };
+    expect(editorJsonToMarkdown(manual).trim()).toBe('[链接](https://example.com)');
+  });
+
+  it('图片尺寸与居中解析成 img 属性，并序列化回 {width,align}', () => {
+    const root = fragment(markdownToEditorHtml('![图](https://example.com/p.png){width=300,align=center}'));
+    const img = root.querySelector('img');
+    expect(img?.getAttribute('width')).toBe('300');
+    expect(img?.getAttribute('data-align')).toBe('center');
+    expect(editorJsonToMarkdown({
+      type: 'doc',
+      content: [{ type: 'image', attrs: { src: 'https://example.com/p.png', alt: '图', width: 300, align: 'center' } }],
+    }).trim()).toBe('![图](https://example.com/p.png){width=300,align=center}');
+  });
+
+  it('段落与标题对齐解析成 data-align，并序列化回 {: align}', () => {
+    const p = fragment(markdownToEditorHtml('居中段落\n{: center}')).querySelector('p');
+    expect(p?.getAttribute('data-align')).toBe('center');
+    const h = fragment(markdownToEditorHtml('# 标题\n{: right}')).querySelector('h1');
+    expect(h?.getAttribute('data-align')).toBe('right');
+    expect(editorJsonToMarkdown({
+      type: 'doc',
+      content: [{ type: 'paragraph', attrs: { align: 'center' }, content: [{ type: 'text', text: '居中段落' }] }],
+    }).trim()).toBe('居中段落\n{: center}');
+  });
+
+  it('预览路径同样识别对齐标记', () => {
+    const clean = markdownToCleanHtml('居中段落\n{: center}', { renderMath: true });
+    expect(clean).toContain('data-align="center"');
+    expect(clean).toContain('text-align: center');
+  });
+});

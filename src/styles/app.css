@@ -1213,6 +1213,11 @@ body.is-resizing-col {
 
 .ProseMirror > p { margin-block: var(--paragraph-gap); }
 
+/* 定义列表：术语加粗，定义缩进 */
+:is(.ProseMirror, .split-preview) dl { margin: 0.9em 0; }
+:is(.ProseMirror, .split-preview) dt { font-weight: 600; margin-top: 0.5em; }
+:is(.ProseMirror, .split-preview) dd { margin: 0.15em 0 0.15em 1.6em; color: var(--ui-text); }
+
 .ProseMirror :where(h1, h2, h3, h4, h5, h6) {
   color: var(--ui-heading, var(--ui-text));
   line-height: 1.42;
@@ -1891,6 +1896,15 @@ body.is-resizing-col {
   margin: 0.5em 0;
   line-height: 0;
 }
+
+/* 图片居中/右对齐：改为块级并靠边，缩放手柄仍随图片定位 */
+.resizable-img-wrap.img-align-center,
+.resizable-img-wrap.img-align-right {
+  display: flex;
+  width: 100%;
+}
+.resizable-img-wrap.img-align-center { justify-content: center; }
+.resizable-img-wrap.img-align-right { justify-content: flex-end; }
 
 .resizable-img-wrap img {
   display: block;

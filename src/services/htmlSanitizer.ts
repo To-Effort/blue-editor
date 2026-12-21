@@ -3,7 +3,7 @@
 const ALLOWED_TAGS = new Set([
   'div', 'p', 'span', 'br', 'hr', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
   'strong', 'b', 'em', 'i', 'u', 's', 'del', 'code', 'pre', 'kbd', 'sub', 'sup',
-  'mark', 'blockquote', 'ul', 'ol', 'li', 'a', 'img', 'picture', 'source',
+  'mark', 'blockquote', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'a', 'img', 'picture', 'source',
   'table', 'thead', 'tbody', 'tfoot', 'tr', 'th', 'td',
   'details', 'summary', 'figure', 'figcaption', 'center', 'small',
 ]);

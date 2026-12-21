@@ -9,9 +9,19 @@ export { isAllowedImage };
 
 const mdHtmlParser = new MarkdownIt({
   html: true,
-  linkify: false,
+  linkify: true,
   breaks: false,
 });
+
+// 裸 URL 自动链接：给 linkify 生成的 <a> 打标记，序列化时还原成裸文本而非 [url](url)。
+// markdown-it 未显式覆盖 link_open 时走默认渲染规则，这里用 renderToken 复刻默认行为。
+mdHtmlParser.renderer.rules.link_open = (tokens, idx, options, env, self) => {
+  const token = tokens[idx];
+  if (token.markup === 'linkify' && token.info === 'auto') {
+    token.attrSet('data-autolink', '1');
+  }
+  return self.renderToken(tokens, idx, options);
+};
 
 // 只还原空格和中文等字符的编码，保留原有百分号转义和域名规范化结果。
 const normalizeLink = mdHtmlParser.normalizeLink;
@@ -286,6 +296,64 @@ mdHtmlParser.block.ruler.before('paragraph', 'toc_placeholder', (state, start, e
 });
 mdHtmlParser.renderer.rules.toc_placeholder = () => '<div data-type="toc"></div>';
 
+// Typora 风格定义列表：术语行后紧跟一行或多行 `:` 开头的定义。
+// 必须在 paragraph 之前识别，否则会被当成普通段落。alt 上下文覆盖引用/列表内的场景。
+const DEFLIST_DEF = /^\s*:\s+(.+)$/;
+function isDeflistTerm(line: string): boolean {
+  const t = line.trim();
+  return !!t && !DEFLIST_DEF.test(line) && !/^(---+|===+|```|~~~|>|[-*+]\s|\d+\.\s|\[|\|)/.test(t);
+}
+mdHtmlParser.block.ruler.before('paragraph', 'deflist', (state, start, end, silent) => {
+  const lineText = (n: number) => state.src.slice(state.bMarks[n] + state.tShift[n], state.eMarks[n]);
+  if (!isDeflistTerm(lineText(start))) return false;
+  // 术语行之后必须紧跟至少一条定义行，才认定为定义列表。
+  if (start + 1 >= end || !DEFLIST_DEF.test(lineText(start + 1))) return false;
+  if (silent) return true;
+
+  const inline = (content: string) => {
+    const children: typeof state.tokens = [];
+    state.md.inline.parse(content, state.md, state.env, children);
+    return children;
+  };
+  const dlOpen = state.push('dl_open', 'dl', 1);
+  dlOpen.map = [start, 0];
+  let cursor = start;
+  while (cursor < end) {
+    const termLine = lineText(cursor);
+    if (!isDeflistTerm(termLine)) break;
+    const dtOpen = state.push('dt_open', 'dt', 1);
+    dtOpen.map = [cursor, cursor + 1];
+    state.tokens.push(...inline(termLine.trim()));
+    state.push('dt_close', 'dt', -1);
+    cursor++;
+    let hasDef = false;
+    while (cursor < end) {
+      const def = DEFLIST_DEF.exec(lineText(cursor));
+      if (!def) break;
+      const ddOpen = state.push('dd_open', 'dd', 1);
+      ddOpen.map = [cursor, cursor + 1];
+      state.tokens.push(...inline(def[1].trim()));
+      state.push('dd_close', 'dd', -1);
+      cursor++;
+      hasDef = true;
+    }
+    if (!hasDef) break;
+    // 连续术语+定义可同属一个 dl；若下一行不是术语则结束。
+    if (cursor >= end || !isDeflistTerm(lineText(cursor))) break;
+  }
+  const dlClose = state.push('dl_close', 'dl', -1);
+  dlClose.map = [start, cursor];
+  dlOpen.map[1] = cursor;
+  state.line = cursor;
+  return true;
+}, { alt: ['paragraph', 'reference', 'blockquote', 'list'] });
+mdHtmlParser.renderer.rules.dl_open = () => '<dl>';
+mdHtmlParser.renderer.rules.dl_close = () => '</dl>';
+mdHtmlParser.renderer.rules.dt_open = () => '<dt>';
+mdHtmlParser.renderer.rules.dt_close = () => '</dt>';
+mdHtmlParser.renderer.rules.dd_open = () => '<dd>';
+mdHtmlParser.renderer.rules.dd_close = () => '</dd>';
+
 // Typora 风格脚注：正文 [^label] 引用，文末 [^label]: 内容 定义
 interface FootnoteEntry { label: string; text: string }
 // 必须早于 reference 规则，否则 [^1]: 会被当成链接引用定义吞掉
@@ -342,6 +410,37 @@ mdHtmlParser.renderer.rules.footnote_ref = (tokens, i) => {
   return `<sup data-type="footnote-ref" data-label="${escapeAttr(label)}" data-index="${index}">${index}</sup>`;
 };
 
+// Typora 风格图片属性块：![alt](src){width=300,align=center} 或 {width=300}
+// 紧跟在 image 之后的 {key=value,...} 由本规则消费，写入 image token 的 attrs。
+mdHtmlParser.inline.ruler.after('image', 'image_attrs', (state, silent) => {
+  if (state.src[state.pos] !== '{') return false;
+  const prev = state.tokens[state.tokens.length - 1];
+  if (!prev || prev.type !== 'image') return false;
+  const close = state.src.indexOf('}', state.pos + 1);
+  if (close < 0) return false;
+  const body = state.src.slice(state.pos + 1, close);
+  if (!body || /[\n{}]/.test(body)) return false;
+  const attrs: Record<string, string> = {};
+  let valid = false;
+  for (const pair of body.split(',')) {
+    const m = /^\s*(width|height|align)\s*=\s*([^,]+?)\s*$/i.exec(pair);
+    if (!m) { valid = false; break; }
+    const key = m[1].toLowerCase();
+    const value = m[2].trim();
+    if (key === 'width' || key === 'height') {
+      if (!/^\d{1,4}$/.test(value)) { valid = false; break; }
+    } else if (!/^(left|center|right)$/i.test(value)) { valid = false; break; }
+    attrs[key] = key === 'align' ? value.toLowerCase() : value;
+    valid = true;
+  }
+  if (!valid) return false;
+  if (!silent) {
+    for (const [k, v] of Object.entries(attrs)) prev.attrSet(k, v);
+  }
+  state.pos = close + 1;
+  return true;
+});
+
 // 图片描述保留转义后的符号和带美元符号的公式原文。
 const renderImage = mdHtmlParser.renderer.rules.image!;
 mdHtmlParser.renderer.rules.image = (tokens, i, options, env, renderer) => {
@@ -353,6 +452,13 @@ mdHtmlParser.renderer.rules.image = (tokens, i, options, env, renderer) => {
   const path = /^[a-z]:%5c/i.test(src) ? src.replace(/%5c/gi, '/') : src;
   if (!isAllowedImage(path)) return mdHtmlParser.utils.escapeHtml(tokens[i].content);
   if (path !== src) tokens[i].attrSet('src', path);
+  // 对齐用 data-align 承载，与宽度一并交给编辑器图片节点解析。
+  const align = tokens[i].attrGet('align');
+  if (align) {
+    tokens[i].attrSet('data-align', align);
+    const alignIndex = tokens[i].attrIndex('align');
+    if (alignIndex >= 0 && tokens[i].attrs) tokens[i].attrs.splice(alignIndex, 1);
+  }
   return renderImage(tokens, i, options, env, renderer);
 };
 
@@ -511,6 +617,9 @@ export function markdownToEditorHtml(markdown: string): string {
     bq.replaceWith(callout);
   });
 
+  // 段落/标题对齐：识别块末尾独立成行的 {: left|center|right}，转成 data-align 属性。
+  applyAlignMarkers(tpl.content);
+
   return tpl.innerHTML;
 }
 
@@ -534,9 +643,23 @@ function markdownTitle(value: unknown): string {
   return ` "${escaped}"`;
 }
 
+/** 段落/标题对齐后缀：{: center} / {: left} / {: right}，与字号 {24} 明确区分。 */
+function alignMarkup(align: unknown): string {
+  const value = typeof align === 'string' ? align.toLowerCase() : '';
+  return /^(left|center|right)$/.test(value) ? `\n{: ${value}}` : '';
+}
+
 function imageMarkdown(n: JSONContent): string {
   const alt = String(n.attrs?.alt ?? '').replace(/[\\[\]]/g, '\\$&');
-  return `![${alt}](${markdownDestination(n.attrs?.src)}${markdownTitle(n.attrs?.title)})`;
+  const base = `![${alt}](${markdownDestination(n.attrs?.src)}${markdownTitle(n.attrs?.title)})`;
+  const props: string[] = [];
+  const width = n.attrs?.width;
+  const height = n.attrs?.height;
+  const align = n.attrs?.align;
+  if (width && /^\d+$/.test(String(width))) props.push(`width=${width}`);
+  if (height && /^\d+$/.test(String(height))) props.push(`height=${height}`);
+  if (align && /^(left|center|right)$/.test(String(align))) props.push(`align=${align}`);
+  return props.length ? `${base}{${props.join(',')}}` : base;
 }
 
 // 同段的两个字面定界符可能隔着加粗或换行。整段判断一次，跳过代码和公式内容。
@@ -637,7 +760,8 @@ function serializeInline(nodes?: JSONContent[], inCell = false, blockStart = tru
       if (delimiter) wrappers.unshift({ open: delimiter, close: delimiter });
     }
     const link = marks.find(m => m.type === 'link');
-    if (link) {
+    // 裸 URL 自动链接还原成原文，不写成 [url](url)；用户手动写的链接仍保留完整语法。
+    if (link && !link.attrs?.autolink) {
       const href = markdownDestination(link.attrs?.href);
       wrappers.unshift({ open: '[', close: `](${href}${markdownTitle(link.attrs?.title)})` });
     }
@@ -712,11 +836,12 @@ function serializeBlocks(nodes?: JSONContent[], indent = '', blockLines?: BlockL
     switch (n.type) {
       case 'heading': {
         const lv = Math.min(6, Math.max(1, Number(n.attrs?.level || 1)));
-        parts.push(`${'#'.repeat(lv)} ${serializeInline(n.content, false, false)}`);
+        const alignSuffix = alignMarkup(n.attrs?.align);
+        parts.push(`${'#'.repeat(lv)} ${serializeInline(n.content, false, false)}${alignSuffix}`);
         break;
       }
       case 'paragraph': {
-        parts.push(serializeInline(n.content));
+        parts.push(serializeInline(n.content) + alignMarkup(n.attrs?.align));
         break;
       }
       case 'codeBlock': {
@@ -748,6 +873,16 @@ function serializeBlocks(nodes?: JSONContent[], indent = '', blockLines?: BlockL
         const kind = String(n.attrs?.kind || 'note').toUpperCase();
         const inner = serializeBlocks(n.content, '').split('\n');
         parts.push([`> [!${kind}]`, ...inner.map((line) => (line ? `> ${line}` : '>'))].join('\n'));
+        break;
+      }
+      case 'definitionList': {
+        const lines: string[] = [];
+        for (const child of n.content || []) {
+          if (child.type === 'definitionTerm') lines.push(serializeInline(child.content).trim());
+          else if (child.type === 'definitionDescription') lines.push(`: ${serializeInline(child.content).trim()}`);
+          else lines.push(serializeBlocks([child], indent));
+        }
+        parts.push(lines.join('\n'));
         break;
       }
       case 'bulletList': {
@@ -862,7 +997,7 @@ function takeAnchors(fragment: DocumentFragment): PreviewAnchor[] {
 export function matchSourceBlocks(markdown: string, doc: JSONContent): BlockLine[] {
   const tpl = document.createElement('template');
   tpl.innerHTML = renderMarkdownCore(markdown, true, true);
-  const types: Record<string, string> = { P: 'paragraph', PRE: 'codeBlock', UL: 'bulletList', OL: 'orderedList', BLOCKQUOTE: 'blockquote', TABLE: 'table', HR: 'horizontalRule' };
+  const types: Record<string, string> = { P: 'paragraph', PRE: 'codeBlock', UL: 'bulletList', OL: 'orderedList', DL: 'definitionList', BLOCKQUOTE: 'blockquote', TABLE: 'table', HR: 'horizontalRule' };
   const key = (type: string, text: string) => {
     const normalized = text.replace(/\s+/g, '');
     return type && (normalized || type === 'horizontalRule') ? `${type}:${normalized}` : '';
@@ -950,6 +1085,39 @@ export function renderSplitPreview(markdown: string, resolveImgSrc?: (src: strin
     else if (resolveImgSrc) img.setAttribute('src', resolveImgSrc(src));
   });
   return { fragment, anchors: anchors.filter(a => fragment.contains(a.element)) };
+}
+
+/** 识别块末尾独立成行的 {: left|center|right}，转成 data-align + text-align 样式。
+ *  编辑器载入与预览/导出共用，保证对齐语法在所有路径表现一致。 */
+function applyAlignMarkers(root: ParentNode): void {
+  const ALIGN_LINE = /(?:^|\n)\{: (left|center|right)\}\s*$/;
+  const applyAlign = (el: Element, align: string) => {
+    el.setAttribute('data-align', align);
+    (el as HTMLElement).style.textAlign = align;
+  };
+  root.querySelectorAll('p, h1, h2, h3, h4, h5, h6').forEach((el) => {
+    const m = ALIGN_LINE.exec(el.textContent || '');
+    if (!m) return;
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let last: Text | null = null;
+    while (walker.nextNode()) last = walker.currentNode as Text;
+    if (!last) return;
+    const cleaned = last.nodeValue!.replace(ALIGN_LINE, '');
+    if (!cleaned.trim()) {
+      // 整段只有标记：应用到前一个兄弟块（标题后独占标记行的情形）。
+      const prev = el.previousElementSibling;
+      if (prev && /^H[1-6]$|^P$/.test(prev.tagName)) {
+        applyAlign(prev, m[1]);
+        el.remove();
+      }
+      return;
+    }
+    last.nodeValue = cleaned;
+    el.childNodes.forEach(node => {
+      if (node.nodeType === Node.TEXT_NODE && !node.nodeValue?.trim()) node.nodeValue = '';
+    });
+    applyAlign(el, m[1]);
+  });
 }
 
 /** 纯净预览：把 Typora 语法占位节点渲染成可读的目录、脚注区，并隐藏 YAML 元数据 */
@@ -1062,6 +1230,7 @@ function cleanTemplate(markdown: string, opts: { resolveImgSrc?: (src: string) =
     el.replaceWith(frag.content);
   });
   enhanceTyporaNodes(tpl, byElement);
+  applyAlignMarkers(tpl.content);
 
   if (opts.renderMath) {
     tpl.content.querySelectorAll<HTMLElement>('[data-latex]').forEach((el) => {

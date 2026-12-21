@@ -228,4 +228,78 @@ describe('Typora 扩展语法 Mark 在编辑器层', () => {
     editor.state.doc.descendants(node => { if (node.type.name === 'footnoteRef') footnoteRef = true; });
     expect(footnoteRef).toBe(true);
   });
+
+  // 逐字输入：每个字符都走 handleTextInput，模拟真实键盘触发 input rule。
+  const typeText = (editor: ReturnType<typeof createBlueEditor>['editor'], str: string) => {
+    for (const ch of str) {
+      const from = editor.state.selection.from;
+      const handled = editor.view.someProp('handleTextInput', f => (f as (...args: unknown[]) => boolean)(editor.view, from, from, ch));
+      if (!handled) editor.commands.insertContent(ch);
+    }
+  };
+
+  it('输入 ==文字== 即时转高亮，中文相邻允许、ASCII 比较符不误转', () => {
+    const e1 = setup('');
+    typeText(e1.editor, '==重点==');
+    expect(e1.editor.state.doc.textContent).toBe('重点');
+    expect(hasMark(e1.editor, 'highlight')).toBe(true);
+
+    const e2 = setup('');
+    typeText(e2.editor, '这是==重点==');
+    expect(hasMark(e2.editor, 'highlight')).toBe(true);
+
+    const e3 = setup('');
+    typeText(e3.editor, 'a==b==c');
+    expect(hasMark(e3.editor, 'highlight')).toBe(false);
+    expect(e3.editor.state.doc.textContent).toBe('a==b==c');
+  });
+
+  it('输入 ^上标^ 即时转换，ASCII 相邻允许、脚注不误转', () => {
+    const e1 = setup('');
+    typeText(e1.editor, 'x^2^');
+    expect(e1.editor.state.doc.textContent).toBe('x2');
+    expect(hasMark(e1.editor, 'superscript')).toBe(true);
+    expect(e1.host.getMarkdown()).toContain('x^2^');
+
+    const e2 = setup('');
+    typeText(e2.editor, '这是^重点^的');
+    expect(e2.editor.state.doc.textContent).toBe('这是重点的');
+    expect(hasMark(e2.editor, 'superscript')).toBe(true);
+
+    const e3 = setup('');
+    typeText(e3.editor, '脚注[^1]');
+    expect(hasMark(e3.editor, 'superscript')).toBe(false);
+    expect(e3.editor.state.doc.textContent).toBe('脚注[^1]');
+
+    const e4 = setup('');
+    typeText(e4.editor, '^ 空 格 ^');
+    expect(hasMark(e4.editor, 'superscript')).toBe(false);
+    expect(e4.editor.state.doc.textContent).toBe('^ 空 格 ^');
+  });
+
+  it('输入 ~下标~ 即时转换，删除线 ~~ 不误转', () => {
+    const e1 = setup('');
+    typeText(e1.editor, 'H~2~O');
+    expect(e1.editor.state.doc.textContent).toBe('H2O');
+    expect(hasMark(e1.editor, 'subscript')).toBe(true);
+    expect(e1.host.getMarkdown()).toContain('H~2~O');
+
+    const e2 = setup('');
+    typeText(e2.editor, '~~删除~~');
+    expect(hasMark(e2.editor, 'subscript')).toBe(false);
+    expect(hasMark(e2.editor, 'strike')).toBe(true);
+  });
+
+  it('输入 ++下划线++ 即时转换，连续 + 不误转', () => {
+    const e1 = setup('');
+    typeText(e1.editor, '++重点++');
+    expect(e1.editor.state.doc.textContent).toBe('重点');
+    expect(hasMark(e1.editor, 'underline')).toBe(true);
+    expect(e1.host.getMarkdown()).toContain('++重点++');
+
+    const e2 = setup('');
+    typeText(e2.editor, '+++');
+    expect(hasMark(e2.editor, 'underline')).toBe(false);
+    expect(e2.editor.state.doc.textContent).toBe('+++');
+  });
 });

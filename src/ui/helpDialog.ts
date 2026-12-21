@@ -62,12 +62,15 @@ const HELP_GROUPS: Record<HelpGroup, HelpCard[]> = {
   write: [
     { icon: 'edit', name: '真·所见即所得', desc: '直接在页面上打字就是最终排版效果，大文档秒开、输入零卡顿，不用切来切去预览。' },
     { icon: 'plus', name: '斜杠插入块', desc: '在任意空行敲 / 弹出菜单，可插入标题、无序列表、有序列表、多选清单、表格、代码块、公式、提示框等丰富内容。', kbd: '/' },
-    { icon: 'edit', name: '右键快捷菜单', desc: '在正文点右键，可设段落层级、给选中文字单独调字号，或插入无序/有序/多选列表、表格、公式、代码块和超链接；顶部 A−/A+ 只调全文字号。', kbd: '右键' },
+    { icon: 'edit', name: '右键快捷菜单', desc: '在正文点右键，可设段落层级、左中右对齐、给选中文字单独调字号，或插入列表、表格、公式、代码块和超链接；选中图片右键可一键居中。顶部 A−/A+ 只调全文字号。', kbd: '右键' },
     { icon: 'bold', name: '选中文字快捷浮条', desc: '选中一段文字会浮出小工具条，一键加粗、斜体、删除线、上标、下标、下划线、行内代码、插链接或生成金句卡片。' },
     { icon: 'table', name: '表格悬浮操作条', desc: '鼠标点进表格任意单元格，上方浮现操作条，可增删行列、删表格，编辑就像表格软件一样顺手。' },
-    { icon: 'image', name: '图片粘贴与缩放', desc: '直接 Ctrl+V 粘贴截图会自动压缩存本地；点中图片拖动右下角手柄即可缩放宽度。' },
+    { icon: 'image', name: '图片粘贴与缩放', desc: '直接 Ctrl+V 粘贴截图会自动压缩存本地；点中图片拖动右下角手柄即可缩放宽度。选中图片后右键可一键居中，或写 {width=300,align=center} 指定尺寸和位置。' },
     { icon: 'highlight', name: '高亮与表格对齐', desc: `选中文字按 ${isMac() ? '⌘⇧H' : 'Ctrl+Shift+H'} 高亮重点；表格悬浮条可整列左对齐、居中或右对齐。`, kbd: isMac() ? '⌘⇧H' : 'Ctrl+Shift+H' },
+    { icon: 'highlight', name: '输入即变格式', desc: `打字时输入 ==高亮==、^上标^、~下标~、++下划线++ 会立刻变成对应格式，不用手动设置；中文和外文都能识别，脚注 [^1]、删除线 ~~文字~~ 等不会误转。也可以选中文字再按快捷键。`, kbd: isMac() ? '⌘⇧H' : 'Ctrl+Shift+H' },
+    { icon: 'link', name: '裸链接自动识别', desc: '正文里直接写 https://example.com 或 www.foo.com 会自动变成可点链接，保存后再打开仍是原样的裸链接，不会多出方括号。' },
     { icon: 'file', name: 'Typora 式语法', desc: '直接写 ^上标^、~下标~、++下划线++、==高亮==、[TOC]、[^1] 脚注和 YAML front matter，保存后原样保留；复制与网页呈现完整，Word / PDF 也支持大部分格式。', kbd: '/' },
+    { icon: 'file', name: '定义列表与对齐', desc: '术语下一行写 : 解释 就是定义列表；段落或标题末尾写 {: center}（或 left / right）即可对齐。图片后面写 {width=300,align=center} 可设尺寸和居中。' },
     { icon: 'math', name: '公式与图表', desc: '行内写 $E=mc^2$、独立公式用 $$ 包裹；支持 \\ce{} 化学方程式和 \\tag{} 公式编号。敲 / 选 Mermaid 可插入流程图、时序图等九种图表。' },
 
     { icon: 'code', name: '源码视图', desc: '在所见即所得和纯 Markdown 源码之间切换，改完切回来立刻渲染。', kbd: 'Ctrl+/', try: () => { closeHelp(); d().toggleSourceMode(); }, tryLabel: '试一下' },

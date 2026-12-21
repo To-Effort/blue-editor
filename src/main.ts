@@ -1250,6 +1250,20 @@ function bindQuickContextMenu(): void {
     });
   });
 
+  const alignBtns = menu.querySelectorAll<HTMLButtonElement>('[data-align]');
+  alignBtns.forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      if (sourceMode) return;
+      const align = btn.dataset.align as 'left' | 'center' | 'right';
+      blueEd.editor.chain().focus()
+        .updateAttributes('paragraph', { align })
+        .updateAttributes('heading', { align })
+        .run();
+      closeMenu();
+    });
+  });
+
   const insertBtns = menu.querySelectorAll<HTMLButtonElement>('[data-quick-act]');
   insertBtns.forEach((btn) => {
     // 按住鼠标不抢焦点，插入命令仍能落在原光标处；同时保留键盘回车/空格可触发。
@@ -1279,6 +1293,18 @@ function bindQuickContextMenu(): void {
         case 'code':
           blueEd.editor.chain().focus().toggleCodeBlock().run();
           break;
+        case 'imgCenter': {
+          const sel = blueEd.editor.state.selection;
+          // 优先取 NodeSelection 的选中节点；否则兼容光标紧邻图片的两种情况。
+          const selectedNode = 'node' in sel ? (sel.node as import('@tiptap/pm/model').Node | null) : null;
+          const node = selectedNode?.type.name === 'image' ? selectedNode
+            : (sel.$from.nodeAfter?.type.name === 'image' ? sel.$from.nodeAfter
+            : (sel.$from.nodeBefore?.type.name === 'image' ? sel.$from.nodeBefore : null));
+          if (node) {
+            blueEd.editor.chain().focus().updateAttributes('image', { align: node.attrs.align === 'center' ? null : 'center' }).run();
+          }
+          break;
+        }
       }
       closeMenu();
     });
@@ -1294,6 +1320,10 @@ function bindQuickContextMenu(): void {
     fontPresetBtns.forEach((btn) => {
       btn.dataset.active = String(btn.dataset.fontSize === activeFontSize);
     });
+    const activeAlign = String(blueEd.editor.getAttributes('paragraph').align ?? blueEd.editor.getAttributes('heading').align ?? '');
+    alignBtns.forEach((btn) => {
+      btn.dataset.active = String(btn.dataset.align === activeAlign);
+    });
     const inBulletList = blueEd.editor.isActive('bulletList');
     const inOrderedList = blueEd.editor.isActive('orderedList');
     const inTaskList = blueEd.editor.isActive('taskList');
@@ -1304,6 +1334,12 @@ function bindQuickContextMenu(): void {
       if (act === 'orderedList') btn.dataset.active = String(inOrderedList);
       if (act === 'taskList') btn.dataset.active = String(inTaskList);
       if (act === 'link') btn.dataset.active = String(inLink);
+      if (act === 'imgCenter') {
+        const sel = blueEd.editor.state.selection;
+        const selectedNode = 'node' in sel ? (sel.node as import('@tiptap/pm/model').Node | null) : null;
+        const node = selectedNode ?? sel.$from.nodeAfter ?? sel.$from.nodeBefore;
+        btn.dataset.active = String(node?.type.name === 'image' && node.attrs.align === 'center');
+      }
     });
   };
 

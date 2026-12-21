@@ -312,6 +312,16 @@
     </div>
     <div class="quick-ctx-sub">
       <button type="button" class="quick-ctx-item quick-ctx-sub-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false">
+        <span>对齐</span><span class="quick-ctx-arrow" aria-hidden="true">›</span>
+      </button>
+      <div class="quick-ctx-submenu hidden" role="menu" aria-label="段落对齐">
+        <button type="button" class="quick-ctx-item" role="menuitem" data-align="left">左对齐</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-align="center">居中</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-align="right">右对齐</button>
+      </div>
+    </div>
+    <div class="quick-ctx-sub">
+      <button type="button" class="quick-ctx-item quick-ctx-sub-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false">
         <span>文字字号</span><span class="quick-ctx-arrow" aria-hidden="true">›</span>
       </button>
       <div class="quick-ctx-submenu hidden" role="menu" aria-label="文字字号">
@@ -348,6 +358,9 @@
     </button>
     <button id="quick-code" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="code" title="插入代码块">
       <span class="quick-ico" data-icon="code" aria-hidden="true"></span><span>插入代码块</span>
+    </button>
+    <button id="quick-img-center" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="imgCenter" title="将选中的图片居中">
+      <span class="quick-ico" data-icon="alignCenter" aria-hidden="true"></span><span>图片居中</span>
     </button>
   </div>
 
