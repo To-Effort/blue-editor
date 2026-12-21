@@ -1,4 +1,4 @@
-# Blue Editor 云端多平台构建与发布
+# Blue Editor 云端多平台构建与发布（手动触发仅产出 Artifacts，不发布 Release）
 # 手动触发：只构建并上传 Actions Artifacts，不创建 Release
 # 推送 v* 标签：构建全部平台并发布 Release（含统一 latest.json）
 name: 云端多平台构建
