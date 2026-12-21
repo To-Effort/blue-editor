@@ -28,12 +28,18 @@ export type IconName =
   | 'table'
   | 'callout'
   | 'task'
+  | 'bulletList'
+  | 'orderedList'
   | 'quote'
   | 'math'
   | 'hr'
   | 'bold'
   | 'italic'
   | 'strike'
+  | 'highlight'
+  | 'superscript'
+  | 'subscript'
+  | 'underline'
   | 'link'
   | 'card'
   | 'copy'
@@ -151,6 +157,12 @@ const ICON_DEFS: Record<IconName, IconDef> = {
   task: {
     body: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
   },
+  bulletList: {
+    body: '<circle cx="5" cy="6" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="18" r="1.5"/><path d="M10 6h10M10 12h10M10 18h10"/>',
+  },
+  orderedList: {
+    body: '<path d="M4 5h2v5M3.5 10h5"/><path d="M4 14h3l-3 4h3"/><path d="M10 6h10M10 12h10M10 18h10"/>',
+  },
   quote: {
     body: '<path d="M10 11H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4.2-4 5"/><path d="M19 11h-4a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v6c0 2.5-1.5 4.2-4 5"/>',
   },
@@ -168,6 +180,18 @@ const ICON_DEFS: Record<IconName, IconDef> = {
   },
   strike: {
     body: '<path d="M16 7.5A3.5 3.5 0 0 0 12.5 5H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6h-3a3.5 3.5 0 0 1-3.5-2.5"/><path d="M4 12h16"/>',
+  },
+  highlight: {
+    body: '<path d="m9 14-3.5 3.5a2.12 2.12 0 0 0 3 3L12 17"/><path d="m13.5 9.5-6 6"/><path d="M9.5 5.5 14 1l7 7-4.5 4.5"/><path d="M4 21h16"/>',
+  },
+  superscript: {
+    body: '<path d="M4 18 9 6l5 12"/><path d="M5.5 14h7"/><path d="M16 7h5M18.5 5v4"/>',
+  },
+  subscript: {
+    body: '<path d="M4 6 9 18l5-12"/><path d="M5.5 10h7"/><path d="M16 17h5M18.5 15v4"/>',
+  },
+  underline: {
+    body: '<path d="M7 4v7a5 5 0 0 0 10 0V4"/><path d="M5 21h14"/>',
   },
   link: {
     body: '<path d="M10 13a5 5 0 0 0 7.07 0l2.12-2.12a5 5 0 0 0-7.07-7.07L10.9 5"/><path d="M14 11a5 5 0 0 0-7.07 0L4.81 13.1a5 5 0 0 0 7.07 7.07L13.1 19"/>',

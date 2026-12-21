@@ -26,6 +26,7 @@ import { createImmersivePeek, extractPeekTargets, type PeekTarget } from './ui/i
 import { sourceMirror } from './ui/sourceMirror';
 import { applyCnTypographyToEditor, countDocumentWords } from './services/typography';
 import { iconSvg } from './utils/icons';
+import { isAllowedLinkUri, normalizeLinkHref } from './utils/link';
 import { showConfirmDialog, showInputDialog } from './ui/dialogs';
 import { $ } from './ui/dom';
 import {
@@ -836,6 +837,13 @@ function formatFontSizeLabel(size: number): string {
   return Number.isInteger(size) ? String(size) : size.toFixed(1);
 }
 
+function syncQuickFontButtons(): void {
+  const dec = document.getElementById('quick-font-dec') as HTMLButtonElement | null;
+  const inc = document.getElementById('quick-font-inc') as HTMLButtonElement | null;
+  if (dec) dec.disabled = editorFontSize <= MIN_EDITOR_FONT_SIZE;
+  if (inc) inc.disabled = editorFontSize >= MAX_EDITOR_FONT_SIZE;
+}
+
 function flushEditorFontSizeSave(): void {
   if (fontSizeSaveTimer !== null) {
     window.clearTimeout(fontSizeSaveTimer);
@@ -861,6 +869,9 @@ function applyEditorFontSize(
   if (labelEl) labelEl.textContent = labelText;
   const popFontVal = document.getElementById('pop-font-val');
   if (popFontVal) popFontVal.textContent = labelText;
+  const quickFontVal = document.getElementById('quick-font-reset');
+  if (quickFontVal) quickFontVal.textContent = labelText;
+  syncQuickFontButtons();
 
   if (persist && changed) {
     if (fontSizeSaveTimer !== null) window.clearTimeout(fontSizeSaveTimer);
@@ -1048,6 +1059,288 @@ function bindWidthPopover(): void {
       e.preventDefault();
     }
   });
+}
+
+/** 编辑区右键快捷菜单：字号、段落层级与常用插入 */
+function bindQuickContextMenu(): void {
+  const menu = $('quick-context-menu');
+  if (isMac()) {
+    const shortcutTitles: Record<string, string> = {
+      'quick-font-dec': '减小正文字号 (⌘-)',
+      'quick-font-reset': '恢复默认字号 (⌘0)',
+      'quick-font-inc': '增大正文字号 (⌘+)',
+    };
+    for (const [id, title] of Object.entries(shortcutTitles)) {
+      const btn = document.getElementById(id);
+      if (btn) btn.title = title;
+    }
+  }
+  menu.querySelectorAll<HTMLElement>('[data-icon]').forEach((el) => {
+    el.innerHTML = iconSvg(el.dataset.icon as Parameters<typeof iconSvg>[0], 13);
+  });
+
+  const linkPopover = $('quick-link-popover');
+  const linkLabelInput = $<HTMLInputElement>('quick-link-label');
+  const linkHrefInput = $<HTMLInputElement>('quick-link-href');
+  const linkError = $('quick-link-error');
+  let linkRange: { from: number; to: number } | null = null;
+  let linkSelectedText = '';
+  let menuAnchor = { x: 0, y: 0 };
+
+  const closeSubmenus = () => {
+    menu.querySelectorAll<HTMLElement>('.quick-ctx-sub').forEach((row) => {
+      row.querySelector('.quick-ctx-submenu')?.classList.add('hidden');
+      row.querySelector('.quick-ctx-sub-trigger')?.setAttribute('aria-expanded', 'false');
+    });
+  };
+  const closeMenu = () => {
+    closeSubmenus();
+    menu.classList.add('hidden');
+  };
+  const openSubmenu = (row: HTMLElement) => {
+    closeSubmenus();
+    const submenu = row.querySelector<HTMLElement>('.quick-ctx-submenu');
+    const trigger = row.querySelector<HTMLElement>('.quick-ctx-sub-trigger');
+    if (!submenu || !trigger) return;
+    submenu.classList.remove('hidden');
+    trigger.setAttribute('aria-expanded', 'true');
+    const rect = trigger.getBoundingClientRect();
+    const parentRect = menu.getBoundingClientRect();
+    const width = submenu.offsetWidth;
+    const height = submenu.offsetHeight;
+    let left = rect.right + 4;
+    if (left + width > window.innerWidth - 8) left = rect.left - width - 4;
+    left = Math.max(8, Math.min(left, window.innerWidth - width - 8));
+    const top = Math.max(8, Math.min(rect.top - 4, window.innerHeight - height - 8));
+    // 子菜单是菜单的绝对定位子元素，换算成相对父菜单的坐标，避免被浮层 backdrop-filter 带偏。
+    submenu.style.left = `${left - parentRect.left}px`;
+    submenu.style.top = `${top - parentRect.top}px`;
+  };
+
+  const closeLinkPopover = () => {
+    linkPopover.classList.add('hidden');
+    linkError.classList.add('hidden');
+    linkError.textContent = '';
+    linkRange = null;
+    linkSelectedText = '';
+  };
+
+  const positionLinkPopover = () => {
+    linkPopover.style.visibility = 'hidden';
+    linkPopover.classList.remove('hidden');
+    const rect = linkPopover.getBoundingClientRect();
+    const left = Math.max(8, Math.min(menuAnchor.x, window.innerWidth - rect.width - 8));
+    const top = Math.max(8, Math.min(menuAnchor.y + 8, window.innerHeight - rect.height - 8));
+    linkPopover.style.left = `${left}px`;
+    linkPopover.style.top = `${top}px`;
+    linkPopover.style.visibility = '';
+  };
+
+  // 打开浮层时保存选区：把焦点交给输入框不会丢掉「要链接哪段文字」。
+  const openLinkPopover = () => {
+    if (sourceMode) return;
+    const ed = blueEd.editor;
+    const { from, to } = ed.state.selection;
+    linkRange = { from, to };
+    linkSelectedText = ed.state.doc.textBetween(from, to, '\n');
+    linkLabelInput.value = linkSelectedText;
+    linkHrefInput.value = ed.isActive('link') ? String(ed.getAttributes('link').href || '') : '';
+    linkError.textContent = '';
+    linkError.classList.add('hidden');
+    closeMenu();
+    positionLinkPopover();
+    linkHrefInput.focus();
+    linkHrefInput.select();
+  };
+
+  const showLinkError = (message: string) => {
+    linkError.textContent = message;
+    linkError.classList.remove('hidden');
+  };
+
+  const applyLink = () => {
+    if (sourceMode || !linkRange) return;
+    const raw = linkHrefInput.value.trim();
+    if (!raw) {
+      showLinkError('请填写链接地址');
+      linkHrefInput.focus();
+      return;
+    }
+    const href = normalizeLinkHref(raw);
+    if (!isAllowedLinkUri(href)) {
+      showLinkError('链接地址不可用，请填文档内路径或常见网址');
+      linkHrefInput.focus();
+      return;
+    }
+    const label = linkLabelInput.value.trim() || href;
+    const ed = blueEd.editor;
+    const { from, to } = linkRange;
+    const ok = label === linkSelectedText && to > from
+      ? ed.chain().focus().setTextSelection({ from, to }).setLink({ href }).run()
+      : ed.chain().focus().deleteRange({ from, to }).insertContent({
+          type: 'text',
+          text: label,
+          marks: [{ type: 'link', attrs: { href } }],
+        }).run();
+    if (!ok) {
+      showLinkError('无法插入链接，请检查地址');
+      return;
+    }
+    closeLinkPopover();
+  };
+
+  $('quick-link-ok').addEventListener('click', applyLink);
+  $('quick-link-cancel').addEventListener('click', closeLinkPopover);
+  for (const input of [linkLabelInput, linkHrefInput]) {
+    input.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      applyLink();
+    });
+  }
+
+  const fontBtns = [
+    ['quick-font-dec', () => stepEditorFontSize(-1)],
+    ['quick-font-inc', () => stepEditorFontSize(1)],
+    ['quick-font-reset', resetEditorFontSize],
+  ] as const;
+  for (const [id, run] of fontBtns) {
+    const btn = $(id);
+    // 不抢焦点，字号可连续调节且菜单保持展开；同时保留键盘回车/空格可触发。
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', run);
+  }
+
+  menu.querySelectorAll<HTMLElement>('.quick-ctx-sub').forEach((row) => {
+    const trigger = row.querySelector<HTMLElement>('.quick-ctx-sub-trigger');
+    if (!trigger) return;
+    trigger.addEventListener('mouseenter', () => openSubmenu(row));
+    trigger.addEventListener('click', () => {
+      const submenu = row.querySelector<HTMLElement>('.quick-ctx-submenu');
+      if (submenu?.classList.contains('hidden')) openSubmenu(row);
+      else closeSubmenus();
+    });
+  });
+
+  const headingBtns = menu.querySelectorAll<HTMLButtonElement>('[data-heading-level]');
+  headingBtns.forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      if (sourceMode) return;
+      const level = Number(btn.dataset.headingLevel);
+      if (level === 0) blueEd.editor.chain().focus().setParagraph().run();
+      else blueEd.editor.chain().focus().toggleHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 }).run();
+      closeMenu();
+    });
+  });
+
+  // 子菜单的字号只作用于选中文字（或光标处后续输入），不再缩放整篇正文。
+  const fontPresetBtns = menu.querySelectorAll<HTMLButtonElement>('[data-font-size]');
+  fontPresetBtns.forEach((btn) => {
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      if (sourceMode) return;
+      const preset = btn.dataset.fontSize;
+      if (preset === 'default') {
+        blueEd.editor.chain().focus().unsetMark('localFontSize').run();
+      } else if (preset) {
+        blueEd.editor.chain().focus().setMark('localFontSize', { size: Number(preset) }).run();
+      }
+      closeMenu();
+    });
+  });
+
+  const insertBtns = menu.querySelectorAll<HTMLButtonElement>('[data-quick-act]');
+  insertBtns.forEach((btn) => {
+    // 按住鼠标不抢焦点，插入命令仍能落在原光标处；同时保留键盘回车/空格可触发。
+    btn.addEventListener('mousedown', (e) => e.preventDefault());
+    btn.addEventListener('click', () => {
+      if (sourceMode) return;
+      if (btn.dataset.quickAct === 'link') {
+        openLinkPopover();
+        return;
+      }
+      switch (btn.dataset.quickAct) {
+        case 'bulletList':
+          blueEd.editor.chain().focus().toggleBulletList().run();
+          break;
+        case 'orderedList':
+          blueEd.editor.chain().focus().toggleOrderedList().run();
+          break;
+        case 'taskList':
+          blueEd.editor.chain().focus().toggleTaskList().run();
+          break;
+        case 'table':
+          blueEd.editor.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+          break;
+        case 'math':
+          blueEd.editor.chain().focus().insertContent({ type: 'mathBlock', attrs: { latex: 'E = mc^2' } }).run();
+          break;
+        case 'code':
+          blueEd.editor.chain().focus().toggleCodeBlock().run();
+          break;
+      }
+      closeMenu();
+    });
+  });
+
+  const syncActiveStates = () => {
+    const parent = blueEd.editor.state.selection.$from.parent;
+    const activeLevel = parent.type.name === 'heading' ? Number(parent.attrs.level) : 0;
+    headingBtns.forEach((btn) => {
+      btn.dataset.active = String(Number(btn.dataset.headingLevel) === activeLevel);
+    });
+    const activeFontSize = String(blueEd.editor.getAttributes('localFontSize').size ?? 'default');
+    fontPresetBtns.forEach((btn) => {
+      btn.dataset.active = String(btn.dataset.fontSize === activeFontSize);
+    });
+    const inBulletList = blueEd.editor.isActive('bulletList');
+    const inOrderedList = blueEd.editor.isActive('orderedList');
+    const inTaskList = blueEd.editor.isActive('taskList');
+    const inLink = blueEd.editor.isActive('link');
+    insertBtns.forEach((btn) => {
+      const act = btn.dataset.quickAct;
+      if (act === 'bulletList') btn.dataset.active = String(inBulletList);
+      if (act === 'orderedList') btn.dataset.active = String(inOrderedList);
+      if (act === 'taskList') btn.dataset.active = String(inTaskList);
+      if (act === 'link') btn.dataset.active = String(inLink);
+    });
+  };
+
+  $('panes').addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    closeSubmenus();
+    closeLinkPopover();
+    menuAnchor = { x: e.clientX, y: e.clientY };
+    // 源码模式下编辑器命令与局部字号都无效，置灰；顶部正文字号仍可调节。
+    insertBtns.forEach((btn) => { btn.disabled = sourceMode; });
+    headingBtns.forEach((btn) => { btn.disabled = sourceMode; });
+    fontPresetBtns.forEach((btn) => { btn.disabled = sourceMode; });
+    syncActiveStates();
+    menu.style.visibility = 'hidden';
+    menu.classList.remove('hidden');
+    const rect = menu.getBoundingClientRect();
+    const left = Math.max(8, Math.min(e.clientX, window.innerWidth - rect.width - 8));
+    const top = Math.max(8, Math.min(e.clientY, window.innerHeight - rect.height - 8));
+    menu.style.left = `${left}px`;
+    menu.style.top = `${top}px`;
+    menu.style.visibility = '';
+  });
+
+  document.addEventListener('mousedown', (e) => {
+    const target = e.target as Node;
+    if (!menu.contains(target)) closeMenu();
+    if (!linkPopover.contains(target)) closeLinkPopover();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || (menu.classList.contains('hidden') && linkPopover.classList.contains('hidden'))) return;
+    e.preventDefault();
+    if (!linkPopover.classList.contains('hidden')) closeLinkPopover();
+    else if (menu.querySelector('.quick-ctx-submenu:not(.hidden)')) closeSubmenus();
+    else closeMenu();
+  });
+
+  syncQuickFontButtons();
 }
 
 function toggleSidebar(force?: boolean, persist = true): void {
@@ -1829,6 +2122,9 @@ function toggleSourceMode(): void {
   if (sourceMode) blueEd.pauseDiagrams();
   $('btn-source').classList.toggle('active', sourceMode);
   $('wysiwyg-scroll').classList.toggle('hidden', sourceMode);
+  $('quick-context-menu').classList.add('hidden');
+  $('quick-link-popover').classList.add('hidden');
+  $('quick-link-error').classList.add('hidden');
   const srcEl = $<HTMLTextAreaElement>('source-editor');
   srcEl.classList.toggle('hidden', !sourceMode);
   if (sourceMode) {
@@ -2024,6 +2320,7 @@ function bindEvents(): void {
   bindWindowControls();
   bindWidthResizers();
   bindWidthPopover();
+  bindQuickContextMenu();
   bindSkinControls();
   bindCustomCssControls();
   bindPublishDialogEvents();

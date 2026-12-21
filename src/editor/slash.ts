@@ -84,12 +84,30 @@ const SLASH_ITEMS: SlashItem[] = [
         .run(),
   },
   {
+    id: 'bulletList',
+    icon: 'bulletList',
+    title: '无序列表',
+    desc: '圆点列表，条目没有固定顺序',
+    kbd: '- ',
+    keywords: 'bullet list bulletlist ul unordered 无序 列表 wuxu liebiao',
+    run: (ed) => ed.chain().focus().toggleBulletList().run(),
+  },
+  {
+    id: 'orderedList',
+    icon: 'orderedList',
+    title: '有序列表',
+    desc: '数字列表，自动依次编号',
+    kbd: '1.',
+    keywords: 'ordered list orderedlist ol number 有序 列表 youxu liebiao',
+    run: (ed) => ed.chain().focus().toggleOrderedList().run(),
+  },
+  {
     id: 'task',
     icon: 'task',
-    title: '任务清单',
+    title: '多选清单',
     desc: '可勾选的待办列表',
     kbd: '- [ ]',
-    keywords: 'task todo checklist 任务 daiban',
+    keywords: 'task todo checklist 任务 待办 daiban 多选 duoxuan checklist',
     run: (ed) => ed.chain().focus().toggleTaskList().run(),
   },
   {
@@ -126,6 +144,52 @@ const SLASH_ITEMS: SlashItem[] = [
     kbd: '---',
     keywords: 'hr divider line 分割线 fengexian',
     run: (ed) => ed.chain().focus().setHorizontalRule().run(),
+  },
+  {
+    id: 'toc',
+    icon: 'h1',
+    title: '目录 [TOC]',
+    desc: '按文中标题自动生成目录',
+    kbd: '[TOC]',
+    keywords: 'toc 目录 mulu contents outline',
+    run: (ed) => ed.chain().focus().insertContent({ type: 'toc' }).run(),
+  },
+  {
+    id: 'footnote',
+    icon: 'link',
+    title: '脚注',
+    desc: '正文编号与文末说明成对插入',
+    kbd: '[^1]',
+    keywords: 'footnote note 脚注 jiaozhu',
+    run: (ed) => {
+      const used = new Set<string>();
+      ed.state.doc.descendants((node) => {
+        if (node.type.name === 'footnoteDef') used.add(String(node.attrs.label || ''));
+      });
+      let n = 1;
+      while (used.has(String(n))) n++;
+      const label = String(n);
+      ed.chain().focus().insertContent([
+        { type: 'footnoteRef', attrs: { label, index: n } },
+        { type: 'paragraph' },
+        { type: 'footnoteDef', attrs: { label, index: n, text: '在这里填写脚注内容' } },
+      ]).run();
+    },
+  },
+  {
+    id: 'frontmatter',
+    icon: 'file',
+    title: 'YAML 元数据',
+    desc: '文章开头的标题、标签等信息',
+    kbd: '---',
+    keywords: 'yaml frontmatter front matter metadata 元数据 yuanshuju',
+    run: (ed) => {
+      // 文档开头只允许一份元数据；重复调用时改为选中已有块，避免无效的第二段 ---
+      if (ed.state.doc.firstChild?.type.name === 'frontMatter') {
+        return ed.chain().focus().setNodeSelection(0).run();
+      }
+      return ed.chain().focus('start').insertContent({ type: 'frontMatter', attrs: { raw: 'title: 文档标题\ntags:\n  - 随笔' } }).run();
+    },
   },
 ];
 

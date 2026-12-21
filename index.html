@@ -111,6 +111,7 @@
       <main id="editor-stage">
         <div id="immersive-backdrop" aria-hidden="true"></div>
         <div id="immersive-lamp" aria-hidden="true"></div>
+
         <!-- 外部文件变更：非打扰横幅，不遮挡正文与顶栏 -->
         <div id="external-change-banner" class="hidden" role="status" aria-live="polite">
           <span id="external-change-text"></span>
@@ -285,6 +286,87 @@
         </div>
       </div>
     </footer>
+  </div>
+
+  <!-- 编辑区右键快捷菜单：顶部调正文字号，子菜单调选中文字字号，平时隐藏，右键正文时才弹出 -->
+  <div id="quick-context-menu" class="floating-menu quick-context-menu hidden" role="menu" aria-label="写作快捷操作">
+    <div class="quick-ctx-font" role="group" aria-label="正文字号">
+      <span class="quick-label">正文字号</span>
+      <button id="quick-font-dec" type="button" class="quick-ctx-font-btn" title="减小正文字号 (Ctrl+-)" aria-label="减小正文字号">A−</button>
+      <button id="quick-font-reset" type="button" class="quick-ctx-font-btn quick-font-val" title="恢复默认字号 (Ctrl+0)" aria-label="恢复默认字号">15.5</button>
+      <button id="quick-font-inc" type="button" class="quick-ctx-font-btn" title="增大正文字号 (Ctrl+=)" aria-label="增大正文字号">A+</button>
+    </div>
+    <div class="quick-ctx-sub">
+      <button type="button" class="quick-ctx-item quick-ctx-sub-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false">
+        <span>段落</span><span class="quick-ctx-arrow" aria-hidden="true">›</span>
+      </button>
+      <div class="quick-ctx-submenu hidden" role="menu" aria-label="段落格式">
+        <button type="button" class="quick-ctx-item" role="menuitem" data-heading-level="0">正文</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-heading-level="1">一级标题</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-heading-level="2">二级标题</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-heading-level="3">三级标题</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-heading-level="4">四级标题</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-heading-level="5">五级标题</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-heading-level="6">六级标题</button>
+      </div>
+    </div>
+    <div class="quick-ctx-sub">
+      <button type="button" class="quick-ctx-item quick-ctx-sub-trigger" role="menuitem" aria-haspopup="true" aria-expanded="false">
+        <span>文字字号</span><span class="quick-ctx-arrow" aria-hidden="true">›</span>
+      </button>
+      <div class="quick-ctx-submenu hidden" role="menu" aria-label="文字字号">
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="12">12</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="14">14</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="16">16</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="18">18</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="20">20</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="24">24</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="28">28</button>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="32">32</button>
+        <div class="ctx-sep" role="separator"></div>
+        <button type="button" class="quick-ctx-item" role="menuitem" data-font-size="default">恢复默认</button>
+      </div>
+    </div>
+    <div class="ctx-sep" role="separator"></div>
+    <button id="quick-bullet-list" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="bulletList" title="无序列表">
+      <span class="quick-ico" data-icon="bulletList" aria-hidden="true"></span><span>无序列表</span>
+    </button>
+    <button id="quick-ordered-list" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="orderedList" title="有序列表">
+      <span class="quick-ico" data-icon="orderedList" aria-hidden="true"></span><span>有序列表</span>
+    </button>
+    <button id="quick-task-list" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="taskList" title="多选列表（- [ ]）">
+      <span class="quick-ico" data-icon="task" aria-hidden="true"></span><span>多选列表</span>
+    </button>
+    <button id="quick-link" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="link" title="插入超链接">
+      <span class="quick-ico" data-icon="link" aria-hidden="true"></span><span>插入链接</span>
+    </button>
+    <button id="quick-table" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="table" title="插入 3×3 表格">
+      <span class="quick-ico" data-icon="table" aria-hidden="true"></span><span>插入表格</span>
+    </button>
+    <button id="quick-math" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="math" title="插入数学公式">
+      <span class="quick-ico" data-icon="math" aria-hidden="true"></span><span>插入公式</span>
+    </button>
+    <button id="quick-code" type="button" class="quick-ctx-item" role="menuitem" data-quick-act="code" title="插入代码块">
+      <span class="quick-ico" data-icon="code" aria-hidden="true"></span><span>插入代码块</span>
+    </button>
+  </div>
+
+  <!-- 右键菜单「插入链接」的轻量输入浮层：显示文字可留空，地址支持相对路径 -->
+  <div id="quick-link-popover" class="floating-menu quick-link-popover hidden" role="dialog" aria-label="插入超链接">
+    <div class="quick-link-title">插入超链接</div>
+    <label class="quick-link-field">
+      <span>显示文字</span>
+      <input id="quick-link-label" type="text" maxlength="120" placeholder="留空则用链接地址" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="quick-link-field">
+      <span>链接地址</span>
+      <input id="quick-link-href" type="text" maxlength="500" placeholder="https://... 或 docs/guide.md" autocomplete="off" spellcheck="false">
+    </label>
+    <div id="quick-link-error" class="quick-link-error hidden" role="alert"></div>
+    <div class="quick-link-actions">
+      <button id="quick-link-cancel" type="button" class="quick-link-btn">取消</button>
+      <button id="quick-link-ok" type="button" class="quick-link-btn quick-link-primary">插入</button>
+    </div>
   </div>
 
   <!-- 侧栏文件树右键菜单 -->

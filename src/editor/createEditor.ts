@@ -10,13 +10,15 @@ import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import Table from '@tiptap/extension-table';
 import TableRow from '@tiptap/extension-table-row';
-import TableCell from '@tiptap/extension-table-cell';
-import TableHeader from '@tiptap/extension-table-header';
+import TableCellBase from '@tiptap/extension-table-cell';
+import TableHeaderBase from '@tiptap/extension-table-header';
+import { extendTableAlignment } from './typoraExtensions';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import {
   Callout,
   EnhancedCodeBlock,
+  LocalFontSize,
   MathBlock,
   MathInline,
   type RawHtmlEdit,
@@ -25,9 +27,11 @@ import {
   refreshEditorImages,
   SmartClipboard,
 } from './extensions';
+import { Highlight, Superscript, Subscript, Underline, FrontMatter, Toc, FootnoteRef, FootnoteDef } from './typoraExtensions';
 import { inTableCell } from './mermaidInsert';
 import { isMermaidLanguage } from '../services/mermaid';
 import { readDiagramTheme } from '../services/mermaidTheme';
+import { isAllowedLinkUri } from '../utils/link';
 import type { DiagramBlock } from './mermaidView';
 import { SlashMenuController } from './slash';
 import { BubbleToolbarController, TableToolbarController } from './table-bar';
@@ -38,6 +42,9 @@ import { isAllowedImage, editorJsonToMarkdown, markdownToEditorHtml, type BlockL
 function textAttribute(name: string) {
   return { default: null, parseHTML: (element: HTMLElement) => element.getAttribute(name) };
 }
+
+const TableCell = extendTableAlignment(TableCellBase);
+const TableHeader = extendTableAlignment(TableHeaderBase);
 
 const findHighlightKey = new PluginKey<DecorationSet>('findHighlight');
 const imageAnchorKey = new PluginKey<Map<symbol, number>>('imageAnchors');
@@ -327,18 +334,7 @@ export function createBlueEditor(opts: EditorHostOptions) {
       }).configure({
         openOnClick: false,
         autolink: true,
-        isAllowedUri(url, { defaultValidate }) {
-          if (!url || /[\x00-\x1f\x7f-\x9f]/.test(url)) return false;
-          const compact = url.replace(/[\s\u180e\u2000-\u2029]/g, '');
-          if (url.startsWith('//')) {
-            if (!/^\/\/[^/?#\\\s]/.test(url) || url.includes('\\')) return false;
-            try { return !!new URL(`https:${url}`).hostname; }
-            catch { return false; }
-          }
-          // 只有首段不含冒号的相对地址可以跳过协议校验。
-          if (/^[^/?#]*:/.test(compact)) return defaultValidate(compact);
-          return !!compact && !/^[\\/]{2}/.test(compact);
-        },
+        isAllowedUri: (url, { defaultValidate }) => isAllowedLinkUri(url, defaultValidate),
       }),
       Placeholder.configure({
         placeholder: '开始写作，或输入 / 快速插入标题、代码块、表格、公式与提示框…',
@@ -368,6 +364,15 @@ export function createBlueEditor(opts: EditorHostOptions) {
       }),
       MathInline,
       MathBlock,
+      LocalFontSize,
+      Highlight,
+      Superscript,
+      Subscript,
+      Underline,
+      FrontMatter,
+      Toc,
+      FootnoteRef,
+      FootnoteDef,
       RawHtmlBlock.configure({
         getDocPath: opts.getDocPath,
         getTabId: opts.getTabId,

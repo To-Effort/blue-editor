@@ -255,6 +255,41 @@ describe('exportDocxBytes', () => {
     }
   });
 
+  it('高亮/上标/下标/下划线/链接映射为 Word 属性，危险链接不写入', async () => {
+    const doc: JSONContent = { type: 'doc', content: [{ type: 'paragraph', content: [
+      { type: 'text', text: '高亮', marks: [{ type: 'highlight' }] },
+      { type: 'text', text: '上标', marks: [{ type: 'superscript' }] },
+      { type: 'text', text: '下标', marks: [{ type: 'subscript' }] },
+      { type: 'text', text: '下划线', marks: [{ type: 'underline' }] },
+      { type: 'text', text: '链接', marks: [{ type: 'link', attrs: { href: 'https://example.com' } }] },
+      { type: 'text', text: '危险', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }] },
+    ] }] };
+    const files = unzipSync(await exportDocxBytes(doc));
+    const xml = strFromU8(files['word/document.xml']);
+    const rels = strFromU8(files['word/_rels/document.xml.rels']);
+    expect(xml).toContain('<w:highlight w:val="yellow"/>');
+    expect(xml).toContain('<w:vertAlign w:val="superscript"/>');
+    expect(xml).toContain('<w:vertAlign w:val="subscript"/>');
+    expect(xml).toContain('<w:u w:val="single"/>');
+    expect(xml).toContain('<w:hyperlink');
+    expect(rels).toContain('https://example.com');
+    expect(rels + xml).not.toContain('javascript:alert(1)');
+  });
+
+  it('表格列对齐映射为 Word 段落 alignment', async () => {
+    const cell = (align: string) => ({ type: 'tableCell', attrs: { align }, content: [
+      { type: 'paragraph', content: [{ type: 'text', text: align }] },
+    ] });
+    const doc: JSONContent = { type: 'doc', content: [{ type: 'table', content: [
+      { type: 'tableRow', content: [cell('center'), cell('right'), cell('left')] },
+    ] }] };
+    const files = unzipSync(await exportDocxBytes(doc));
+    const xml = strFromU8(files['word/document.xml']);
+    expect(xml).toContain('<w:jc w:val="center"/>');
+    expect(xml).toContain('<w:jc w:val="right"/>');
+    expect(xml).toContain('<w:jc w:val="left"/>');
+  });
+
   it('从 ProseMirror JSON 生成 DOCX 二进制', async () => {
     const doc: JSONContent = {
       type: 'doc',

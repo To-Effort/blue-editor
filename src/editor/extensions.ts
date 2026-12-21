@@ -1,6 +1,6 @@
 // 定制 ProseMirror / TipTap 扩展：KaTeX 行内/块级公式、Callout 提示框、增强代码块、可拖拽缩放图片、专业多格式剪贴板
 
-import { type Command, Extension, InputRule, Node, mergeAttributes, nodeInputRule } from '@tiptap/core';
+import { type Command, Extension, InputRule, Mark, Node, mergeAttributes, nodeInputRule } from '@tiptap/core';
 import { textblockTypeInputRule } from '@tiptap/core';
 import CodeBlockLowlight, { type CodeBlockLowlightOptions } from '@tiptap/extension-code-block-lowlight';
 import { inTableCell } from './mermaidInsert';
@@ -12,6 +12,7 @@ import { Plugin, PluginKey, type Transaction } from '@tiptap/pm/state';
 import { DOMSerializer } from '@tiptap/pm/model';
 import { common, createLowlight } from 'lowlight';
 import katex from 'katex';
+import 'katex/contrib/mhchem';
 import { resolveImageDisplaySrc } from '../services/bridge';
 import { decodeRawHtmlB64, isAllowedImage, renderRawHtmlPreview } from '../services/markdown';
 import { iconSvg } from '../utils/icons';
@@ -864,6 +865,45 @@ export const ResizableImage = Image.extend<ImageOptions & { getDocPath?: () => s
         },
       };
     };
+  },
+});
+
+/** 局部字号只作用于选中文字，绝不改整篇文档的 --editor-font-size */
+function parseLocalFontSize(value: unknown): string | null {
+  const raw = String(value ?? '');
+  if (!/^\d{1,2}(?:\.\d)?$/.test(raw)) return null;
+  const size = Number(raw);
+  return size >= 8 && size <= 72 ? raw : null;
+}
+
+export const LocalFontSize = Mark.create({
+  name: 'localFontSize',
+
+  addAttributes() {
+    return {
+      size: {
+        default: null,
+        parseHTML: (el: HTMLElement) =>
+          parseLocalFontSize(el.getAttribute('data-font-size'))
+          ?? parseLocalFontSize(/font-size\s*:\s*([\d.]+)\s*px/i.exec(el.getAttribute('style') || '')?.[1])
+          ?? parseLocalFontSize(/^([\d.]+)\s*px$/.exec(el.style.fontSize)?.[1]),
+        renderHTML: (attrs: Record<string, unknown>) => {
+          const size = parseLocalFontSize(attrs.size);
+          return size ? { 'data-font-size': size, style: `font-size:${size}px` } : {};
+        },
+      },
+    };
+  },
+
+  parseHTML() {
+    return [
+      { tag: 'span[data-font-size]' },
+      { tag: 'span[style*="font-size"]' },
+    ];
+  },
+
+  renderHTML({ HTMLAttributes }) {
+    return ['span', mergeAttributes(HTMLAttributes), 0];
   },
 });
 

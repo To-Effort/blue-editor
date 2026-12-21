@@ -1,5 +1,6 @@
 // F1 帮助速查：分组说明卡片、关键词过滤与一键直达
 
+import { isMac } from '../services/bridge';
 import { iconSvg, type IconName } from '../utils/icons';
 import { $ } from './dom';
 import { copyProjectRecommendation, openProjectRepo } from './projectShare';
@@ -60,17 +61,22 @@ interface HelpCard {
 const HELP_GROUPS: Record<HelpGroup, HelpCard[]> = {
   write: [
     { icon: 'edit', name: '真·所见即所得', desc: '直接在页面上打字就是最终排版效果，大文档秒开、输入零卡顿，不用切来切去预览。' },
-    { icon: 'plus', name: '斜杠插入块', desc: '在任意空行敲 / 弹出菜单，可插入标题、表格、代码块、公式、提示框等丰富内容。', kbd: '/' },
-    { icon: 'bold', name: '选中文字快捷浮条', desc: '选中一段文字会浮出小工具条，一键加粗、斜体、删除线、行内代码、插链接或生成金句卡片。' },
+    { icon: 'plus', name: '斜杠插入块', desc: '在任意空行敲 / 弹出菜单，可插入标题、无序列表、有序列表、多选清单、表格、代码块、公式、提示框等丰富内容。', kbd: '/' },
+    { icon: 'edit', name: '右键快捷菜单', desc: '在正文点右键，可设段落层级、给选中文字单独调字号，或插入无序/有序/多选列表、表格、公式、代码块和超链接；顶部 A−/A+ 只调全文字号。', kbd: '右键' },
+    { icon: 'bold', name: '选中文字快捷浮条', desc: '选中一段文字会浮出小工具条，一键加粗、斜体、删除线、上标、下标、下划线、行内代码、插链接或生成金句卡片。' },
     { icon: 'table', name: '表格悬浮操作条', desc: '鼠标点进表格任意单元格，上方浮现操作条，可增删行列、删表格，编辑就像表格软件一样顺手。' },
     { icon: 'image', name: '图片粘贴与缩放', desc: '直接 Ctrl+V 粘贴截图会自动压缩存本地；点中图片拖动右下角手柄即可缩放宽度。' },
+    { icon: 'highlight', name: '高亮与表格对齐', desc: `选中文字按 ${isMac() ? '⌘⇧H' : 'Ctrl+Shift+H'} 高亮重点；表格悬浮条可整列左对齐、居中或右对齐。`, kbd: isMac() ? '⌘⇧H' : 'Ctrl+Shift+H' },
+    { icon: 'file', name: 'Typora 式语法', desc: '直接写 ^上标^、~下标~、++下划线++、==高亮==、[TOC]、[^1] 脚注和 YAML front matter，保存后原样保留；复制与网页呈现完整，Word / PDF 也支持大部分格式。', kbd: '/' },
+    { icon: 'math', name: '公式与图表', desc: '行内写 $E=mc^2$、独立公式用 $$ 包裹；支持 \\ce{} 化学方程式和 \\tag{} 公式编号。敲 / 选 Mermaid 可插入流程图、时序图等九种图表。' },
+
     { icon: 'code', name: '源码视图', desc: '在所见即所得和纯 Markdown 源码之间切换，改完切回来立刻渲染。', kbd: 'Ctrl+/', try: () => { closeHelp(); d().toggleSourceMode(); }, tryLabel: '试一下' },
     { icon: 'split', name: '左右分屏对照', desc: '一边写，一边看源码或预览。拖动中线调整左右宽度，双击恢复等宽。选中中线后也能按左右键调整、按回车复位。', kbd: 'Ctrl+\\', try: () => { closeHelp(); d().toggleSplitPane(true); }, tryLabel: '试一下' },
     { icon: 'search', name: '页内查找替换', desc: '在当前文档里查找关键词，逐个或全部替换为新词。', kbd: 'Ctrl+F', try: () => { closeHelp(); d().openFindBar(); }, tryLabel: '试一下' },
   ],
   focus: [
     { icon: 'layout', name: '沉浸模式', desc: '暂时收起侧栏，保留原来的行宽和分屏。宽屏单栏时，在「写作偏好」里选晨雾或书案。专注和打字机可单独开关。', kbd: 'F11', try: () => { closeHelp(); d().toggleImmersive(); } },
-    { icon: 'file', name: '大纲目录', desc: '按 Ctrl+J（Mac 用 ⌘J）打开目录。用 ↑ ↓ 选章节或段落，按 Enter 跳转，按 Esc 关闭。', kbd: 'Ctrl+J', try: () => { closeHelp(); d().togglePeek(); } },
+    { icon: 'file', name: '大纲目录', desc: `按 ${isMac() ? '⌘J' : 'Ctrl+J'} 打开目录。用 ↑ ↓ 选章节或段落，按 Enter 跳转，按 Esc 关闭。`, kbd: isMac() ? '⌘J' : 'Ctrl+J', try: () => { closeHelp(); d().togglePeek(); } },
     { icon: 'focus', name: '专注模式', desc: '只高亮你正在写的那一段，其余内容柔化淡出，连续打字时顶底栏自动调暗，减少干扰。', try: () => { closeHelp(); d().setFocusMode(!d().isFocusMode()); }, tryLabel: '试一下' },
     { icon: 'typewriter', name: '打字机模式', desc: '打字时光标所在行始终保持在屏幕中央并轻度高亮，写长文不用低头盯着屏幕最底边。', try: () => { closeHelp(); d().setTypewriterMode(!d().isTypewriterMode()); }, tryLabel: '试一下' },
     { icon: 'typography', name: '自由缩放字号', desc: '按住 Ctrl 滚动鼠标滚轮，或按 Ctrl++ / Ctrl+- 实时调节阅读字号，Ctrl+0 一键恢复默认。', kbd: 'Ctrl+滚轮', try: () => { closeHelp(); d().stepEditorFontSize(1); }, tryLabel: '放大试试' },

@@ -2,6 +2,7 @@
 
 import MarkdownIt from 'markdown-it';
 import katex from 'katex';
+import 'katex/contrib/mhchem';
 import type { JSONContent } from '@tiptap/core';
 import { isAllowedImage, sanitizeSafeHtml } from './htmlSanitizer';
 export { isAllowedImage };
@@ -134,6 +135,212 @@ mdHtmlParser.block.ruler.before('fence', 'math_block', (state, start, end, silen
 }, { alt: ['paragraph'] });
 mdHtmlParser.renderer.rules.math_block = (tokens, i) =>
   `<div data-type="math-block" data-latex="${escapeAttr(tokens[i].content)}"></div>`;
+
+// Typora 风格 YAML front matter：文档开头 --- 包裹的元数据，按原文无损保存为节点属性。
+// 关键边界：文档以 HR（---）开头、后文另有 --- 时不能被误吞成元数据（否则正文整段丢失）。
+// 判定：包裹内容必须是 YAML 元数据形态——至少有一行 `key:` 键值（可带缩进），
+// 纯正文段落、空行、Markdown 块标记都不算，交还给 hr 规则处理。
+const FRONT_MATTER_KEY = /^\s*[\w\u4e00-\u9fa5][\w\u4e00-\u9fa5-]*\s*:/;
+mdHtmlParser.block.ruler.before('hr', 'front_matter', (state, start, end, silent) => {
+  if (start !== 0) return false;
+  const from = state.bMarks[start] + state.tShift[start];
+  if (state.src.slice(from, state.eMarks[start]).trim() !== '---') return false;
+  let close = start + 1;
+  for (; close < end; close++) {
+    const pos = state.bMarks[close] + state.tShift[close];
+    if (state.src.slice(pos, state.eMarks[close]).trim() === '---') break;
+  }
+  if (close >= end) return false;
+  const content = state.getLines(start + 1, close, state.sCount[start], false);
+  // 至少一行 YAML 键值才认作 front matter；否则让它退回 HR，避免吞掉正文。
+  if (!content.split('\n').some(line => FRONT_MATTER_KEY.test(line))) return false;
+  if (silent) return true;
+  const token = state.push('front_matter', 'div', 0);
+  token.content = content.trimEnd();
+  state.line = close + 1;
+  token.map = [start, state.line];
+  return true;
+});
+mdHtmlParser.renderer.rules.front_matter = (tokens, i) =>
+  `<div data-type="front-matter" data-raw-b64="${encodeRawHtml(tokens[i].content)}"></div>`;
+
+// Typora 风格 ==高亮==：行内标记，跳过代码与公式内部由原有规则保护
+mdHtmlParser.inline.ruler.before('strikethrough', 'highlight', (state, silent) => {
+  if (!state.src.startsWith('==', state.pos)) return false;
+  let end = state.pos + 2;
+  while (end < state.posMax && !(state.src[end] === '=' && state.src[end + 1] === '=')) {
+    if (state.src[end] === '\n') return false;
+    end++;
+  }
+  if (end + 1 >= state.posMax || end === state.pos + 2) return false;
+  const content = state.src.slice(state.pos + 2, end);
+  if (/^\s|\s$/.test(content)) return false;
+  // ASCII 单词紧邻的 == 视为比较符（如 a==b==c），避免第二个等号又被当作高亮开头；
+  // 中文紧邻仍按高亮处理，兼顾「这是==重点==的」这类常见写法。
+  const before = state.pos > 0 ? state.src[state.pos - 1] : '';
+  const after = end + 2 < state.posMax ? state.src[end + 2] : '';
+  if (/[A-Za-z0-9_]/.test(before) || /[A-Za-z0-9_]/.test(after)) return false;
+  if (before === '=' || after === '=') return false;
+  if (!silent) {
+    state.push('highlight_open', 'mark', 1).markup = '==';
+    // 递归解析内部行内标记，保证 ==**粗体**== 往返不丢格式
+    const children: typeof state.tokens = [];
+    state.md.inline.parse(content, state.md, state.env, children);
+    for (const child of children) state.tokens.push(child);
+    state.push('highlight_close', 'mark', -1).markup = '==';
+  }
+  state.pos = end + 2;
+  return true;
+});
+mdHtmlParser.renderer.rules.highlight_open = () => '<mark data-type="highlight">';
+mdHtmlParser.renderer.rules.highlight_close = () => '</mark>';
+
+// Typora 扩展语法：^上标^、~下标~、++下划线++。
+// 三者共用同一套边界规则：定界符成对、内容非空且不以空白开头/结尾、不跨行。
+// guard 排除与既有语法的冲突：~~ 删除线、[^脚注]、连续 ++。
+type InlineMarkSpec = {
+  name: string;
+  tag: string;
+  open: string;
+  close: string;
+  /** 起始符前紧邻该字符时放弃（^ 遇 [ 视为脚注，~ 遇 ~ 视为删除线，+ 遇 + 视为更长的定界符） */
+  blockBefore: string;
+  /** 结束符后紧邻该字符时放弃 */
+  blockAfter: string;
+};
+
+const INLINE_MARK_SPECS: InlineMarkSpec[] = [
+  { name: 'superscript', tag: 'sup', open: '^', close: '^', blockBefore: '[^', blockAfter: '^' },
+  { name: 'subscript', tag: 'sub', open: '~', close: '~', blockBefore: '~', blockAfter: '~' },
+  { name: 'underline', tag: 'u', open: '++', close: '++', blockBefore: '+', blockAfter: '+' },
+];
+
+for (const spec of INLINE_MARK_SPECS) {
+  const { name, tag, open, close, blockBefore, blockAfter } = spec;
+  // 上标/下标挂在 strikethrough 之后，让 ~~ 优先被删除线消费；下划线同理放在其后统一处理。
+  mdHtmlParser.inline.ruler.after('strikethrough', name, (state, silent) => {
+    if (!state.src.startsWith(open, state.pos)) return false;
+    const before = state.pos > 0 ? state.src[state.pos - 1] : '';
+    if (before && blockBefore.includes(before)) return false;
+    let end = state.pos + open.length;
+    while (end < state.posMax && !state.src.startsWith(close, end)) {
+      if (state.src[end] === '\n') return false;
+      end++;
+    }
+    if (end + close.length > state.posMax || end === state.pos + open.length) return false;
+    const after = end + close.length < state.posMax ? state.src[end + close.length] : '';
+    if (after && blockAfter.includes(after)) return false;
+    const content = state.src.slice(state.pos + open.length, end);
+    if (/^\s|\s$/.test(content)) return false;
+    if (!silent) {
+      state.push(`${name}_open`, tag, 1).markup = open;
+      const children: typeof state.tokens = [];
+      state.md.inline.parse(content, state.md, state.env, children);
+      for (const child of children) state.tokens.push(child);
+      state.push(`${name}_close`, tag, -1).markup = close;
+    }
+    state.pos = end + close.length;
+    return true;
+  });
+  mdHtmlParser.renderer.rules[`${name}_open`] = () => `<${tag} data-type="${name}">`;
+  mdHtmlParser.renderer.rules[`${name}_close`] = () => `</${tag}>`;
+}
+
+// 局部字号：{24}文字{/} 只包住选中文字，不碰整篇正文的 --editor-font-size。
+// 用专用标记而不是行内 HTML，避免放行 </span> 时吞掉用户原本写在正文里的尖括号。
+mdHtmlParser.inline.ruler.after('math_inline', 'local_font_size', (state, silent) => {
+  if (state.src[state.pos] !== '{') return false;
+  const open = /^\{(\d{1,2}(?:\.\d)?)\}/.exec(state.src.slice(state.pos));
+  if (!open) return false;
+  const size = Number(open[1]);
+  if (size < 8 || size > 72) return false;
+  const contentStart = state.pos + open[0].length;
+  const end = state.src.indexOf('{/}', contentStart);
+  if (end < 0 || end === contentStart) return false;
+  if (!silent) {
+    state.push('local_font_size_open', 'span', 1).markup = open[0];
+    // 递归解析内部行内标记，保证 {24}**粗体**{/} 往返不丢格式。
+    const children: typeof state.tokens = [];
+    state.md.inline.parse(state.src.slice(contentStart, end), state.md, state.env, children);
+    for (const child of children) state.tokens.push(child);
+    state.push('local_font_size_close', 'span', -1).markup = '{/}';
+  }
+  state.pos = end + 3;
+  return true;
+});
+mdHtmlParser.renderer.rules.local_font_size_open = (tokens, idx) => {
+  const size = /^\{(\d{1,2}(?:\.\d)?)\}$/.exec(tokens[idx].markup)?.[1] ?? '15.5';
+  return `<span style="font-size:${size}px">`;
+};
+mdHtmlParser.renderer.rules.local_font_size_close = () => '</span>';
+
+// Typora 风格 [TOC]：独立成行时生成目录占位节点，正文按当前标题实时渲染
+mdHtmlParser.block.ruler.before('paragraph', 'toc_placeholder', (state, start, end, silent) => {
+  const from = state.bMarks[start] + state.tShift[start];
+  if (state.src.slice(from, state.eMarks[start]).trim() !== '[TOC]') return false;
+  if (silent) return true;
+  const token = state.push('toc_placeholder', 'div', 0);
+  state.line = start + 1;
+  token.map = [start, state.line];
+  return true;
+});
+mdHtmlParser.renderer.rules.toc_placeholder = () => '<div data-type="toc"></div>';
+
+// Typora 风格脚注：正文 [^label] 引用，文末 [^label]: 内容 定义
+interface FootnoteEntry { label: string; text: string }
+// 必须早于 reference 规则，否则 [^1]: 会被当成链接引用定义吞掉
+mdHtmlParser.block.ruler.before('reference', 'footnote_definition', (state, start, end, silent) => {
+  const from = state.bMarks[start] + state.tShift[start];
+  const first = state.src.slice(from, state.eMarks[start]);
+  const match = first.match(/^\[\^([^\]\s]+)\]:\s?(.*)$/);
+  if (!match) return false;
+  let last = start;
+  let text = match[2];
+  for (let line = start + 1; line < end; line++) {
+    const pos = state.bMarks[line] + state.tShift[line];
+    if (pos >= state.eMarks[line]) break;
+    if (state.sCount[line] - state.blkIndent < 4) break;
+    text += `\n${state.src.slice(pos, state.eMarks[line])}`;
+    last = line;
+  }
+  if (silent) return true;
+  const env = state.env as RenderEnv & { footnotes?: FootnoteEntry[] };
+  const label = match[1];
+  const footnotes = env.footnotes ?? (env.footnotes = []);
+  footnotes.push({ label, text });
+  const token = state.push('footnote_def', 'div', 0);
+  token.meta = { label, index: footnotes.length };
+  token.content = text;
+  state.line = last + 1;
+  token.map = [start, state.line];
+  return true;
+});
+mdHtmlParser.renderer.rules.footnote_def = (tokens, i) => {
+  const { label, index } = tokens[i].meta as { label: string; index: number };
+  return `<div data-type="footnote-def" data-label="${escapeAttr(label)}" data-index="${index}" data-text-b64="${encodeRawHtml(tokens[i].content)}"></div>`;
+};
+
+mdHtmlParser.inline.ruler.before('link', 'footnote_ref', (state, silent) => {
+  if (!state.src.startsWith('[^', state.pos)) return false;
+  const end = state.src.indexOf(']', state.pos + 2);
+  if (end < 0 || end > state.posMax) return false;
+  const label = state.src.slice(state.pos + 2, end);
+  if (!label || /\s/.test(label)) return false;
+  const env = state.env as RenderEnv & { footnotes?: FootnoteEntry[] };
+  const index = env.footnotes?.findIndex(f => f.label === label) ?? -1;
+  if (index < 0) return false;
+  if (!silent) {
+    const token = state.push('footnote_ref', 'sup', 0);
+    token.meta = { label, index: index + 1 };
+    token.content = label;
+  }
+  state.pos = end + 1;
+  return true;
+});
+mdHtmlParser.renderer.rules.footnote_ref = (tokens, i) => {
+  const { label, index } = tokens[i].meta as { label: string; index: number };
+  return `<sup data-type="footnote-ref" data-label="${escapeAttr(label)}" data-index="${index}">${index}</sup>`;
+};
 
 // 图片描述保留转义后的符号和带美元符号的公式原文。
 const renderImage = mdHtmlParser.renderer.rules.image!;
@@ -357,6 +564,11 @@ function inlineSyntax(nodes: JSONContent[]) {
     ticks: marks.has('code') || /`[^`]+`/.test(context),
     math: protectedDollar || /\$(?!\s)[^$\n]+(?<!\s)\$/.test(mathContext),
     brackets: /\](?:\(|\[|:)/.test(context),
+    highlight: marks.has('highlight') || /==(?=\S)[^=]+(?<!\s)==/.test(context) || context.includes('=='),
+    superscript: marks.has('superscript') || /\^(?=\S)[^^]+(?<!\s)\^/.test(context),
+    subscript: marks.has('subscript') || /~(?=\S)[^~]+(?<!\s)~/.test(context),
+    underline: marks.has('underline') || /\+\+(?=\S)[^+]+(?<!\s)\+\+/.test(context),
+    footnote: /\[\^[^\]\s]+\]/.test(context),
   };
 }
 
@@ -366,16 +578,34 @@ function escapeBodyText(text: string, lineStart: boolean, syntax: ReturnType<typ
   text = text.replace(/\\(?=[!-/:-@[-`{-~]|$)/g, '\\\\');
   if (syntax.stars) text = text.replace(/(?<!\s)\*|\*(?!\s)/g, '\\*');
   if (syntax.underscores) text = text.replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, '\\_');
-  if (syntax.strike) text = text.replace(/~(?=~)|(?<=~)~/g, '\\~');
+  // 下标启用时所有裸 ~ 都要转义（含 ~~），否则会被解析成下标或删除线；否则沿用删除线只转义相邻 ~~ 的旧行为。
+  // 两者互斥，避免对已转义的 \~ 二次转义。
+  if (syntax.subscript) text = text.replace(/~/g, '\\~');
+  else if (syntax.strike) text = text.replace(/~(?=~)|(?<=~)~/g, '\\~');
+  if (syntax.superscript) text = text.replace(/\^/g, '\\^');
+  // 下划线定界符是 ++，只转义连续两个加号，单个 +（如列表符号）保持原样。
+  if (syntax.underline) text = text.replace(/\+\+/g, '\\++');
   if (syntax.ticks) text = text.replace(/`/g, '\\`');
   if (syntax.math) text = text.replace(/\$/g, '\\$&');
-  if (syntax.brackets) text = text.replace(/[\[\]]/g, '\\$&');
+  if (syntax.highlight) text = text.replace(/=(?==)|(?<==)=/g, '\\=');
+  if (syntax.brackets || syntax.footnote) text = text.replace(/[\[\]]/g, '\\$&');
   text = text.replace(/<(?=\/?[a-z][^>]*>|!--)|&(?=(?:#\d+|#x[\da-f]+|[a-z]+);)/gi, '\\$&');
+  // 字面的字号标记要转义，避免正文内容被误当成局部字号的起止符。
+  text = text.replace(/\{(\d{1,2}(?:\.\d)?)\}/g, '\\{$1\\}').replace(/\{\/\}/g, '\\{/\\}');
   if (lineStart) {
     text = text.replace(/^( {0,3})(?=#{1,6}(?:\s|$)|>|[-*+](?:\s|$)|(?:-\s*){3,}$|(?:\*\s*){3,}$|(?:_\s*){3,}$|`{3}|~{3}|=+\s*$)/, '$1\\');
     text = text.replace(/^( {0,3}\d{1,9})([.)])(?=\s|$)/, '$1\\$2');
+    text = text.replace(/^( {0,3})(?=\[TOC\]$|\[\^[^\]\s]+\]:)/i, '$1\\');
   }
   return text;
+}
+
+/** 局部字号写出为专用行内标记，由 local_font_size 规则原样还原 */
+function localFontSizeMarkup(mark: JSONContent | undefined): string | null {
+  const raw = String(mark?.attrs?.size ?? '');
+  if (!/^\d{1,2}(?:\.\d)?$/.test(raw)) return null;
+  const size = Number(raw);
+  return size >= 8 && size <= 72 ? raw : null;
 }
 
 function serializeInline(nodes?: JSONContent[], inCell = false, blockStart = true): string {
@@ -400,7 +630,10 @@ function serializeInline(nodes?: JSONContent[], inCell = false, blockStart = tru
     const marks = n.marks ?? [];
     const wrappers: Wrapper[] = [];
     for (const mark of marks) {
-      const delimiter = mark.type === 'bold' ? '**' : mark.type === 'italic' ? '*' : mark.type === 'strike' ? '~~' : '';
+      const delimiter = mark.type === 'bold' ? '**' : mark.type === 'italic' ? '*'
+        : mark.type === 'strike' ? '~~' : mark.type === 'highlight' ? '=='
+        : mark.type === 'superscript' ? '^' : mark.type === 'subscript' ? '~'
+        : mark.type === 'underline' ? '++' : '';
       if (delimiter) wrappers.unshift({ open: delimiter, close: delimiter });
     }
     const link = marks.find(m => m.type === 'link');
@@ -408,10 +641,13 @@ function serializeInline(nodes?: JSONContent[], inCell = false, blockStart = tru
       const href = markdownDestination(link.attrs?.href);
       wrappers.unshift({ open: '[', close: `](${href}${markdownTitle(link.attrs?.title)})` });
     }
+    const fontSize = localFontSizeMarkup(marks.find(m => m.type === 'localFontSize'));
+    if (fontSize) wrappers.push({ open: `{${fontSize}}`, close: '{/}' });
     updateMarks(wrappers);
     if (n.type === 'hardBreak') result += inCell ? '<br>' : '  \n';
     else if (n.type === 'mathInline') result += `$${String(n.attrs?.latex ?? '')}$`;
     else if (n.type === 'image') result += imageMarkdown(n);
+    else if (n.type === 'footnoteRef') result += `[^${String(n.attrs?.label ?? '')}]`;
     else if (n.type !== 'text') result += serializeInline(n.content, inCell);
     else {
       let text = String(n.text ?? '');
@@ -456,7 +692,12 @@ function serializeTable(node: JSONContent): string {
     return `| ${out.join(' | ')} |`;
   };
   const header = padRow(matrix[0] || []);
-  const divider = `| ${Array(colCount).fill('---').join(' | ')} |`;
+  const aligns = (rows[0]?.content || []).map(cell => {
+    const align = cell.attrs?.align || cell.attrs?.textAlign;
+    return align === 'center' ? ':---:' : align === 'right' ? '---:' : align === 'left' ? ':---' : '---';
+  });
+  while (aligns.length < colCount) aligns.push('---');
+  const divider = `| ${aligns.slice(0, colCount).join(' | ')} |`;
   const body = matrix.slice(1).map(padRow);
   return [header, divider, ...body].join('\n');
 }
@@ -535,6 +776,21 @@ function serializeBlocks(nodes?: JSONContent[], indent = '', blockLines?: BlockL
       case 'rawHtmlBlock': {
         // 原始 HTML 块原样回写，保证打开再保存不丢任何一个字符
         parts.push(String(n.attrs?.raw ?? '').trimEnd());
+        break;
+      }
+      case 'frontMatter': {
+        parts.push(`---\n${String(n.attrs?.raw ?? '').trimEnd()}\n---`);
+        break;
+      }
+      case 'toc': {
+        parts.push('[TOC]');
+        break;
+      }
+      case 'footnoteDef': {
+        const label = String(n.attrs?.label ?? '');
+        const text = String(n.attrs?.text ?? '');
+        const lines = text.split('\n');
+        parts.push([`[^${label}]: ${lines[0] ?? ''}`, ...lines.slice(1).map(l => `    ${l}`)].join('\n'));
         break;
       }
       default: {
@@ -696,6 +952,91 @@ export function renderSplitPreview(markdown: string, resolveImgSrc?: (src: strin
   return { fragment, anchors: anchors.filter(a => fragment.contains(a.element)) };
 }
 
+/** 纯净预览：把 Typora 语法占位节点渲染成可读的目录、脚注区，并隐藏 YAML 元数据 */
+function enhanceTyporaNodes(tpl: HTMLTemplateElement, byElement?: Map<Element, PreviewAnchor>): void {
+  // YAML front matter 是元数据，预览与导出都不展示
+  tpl.content.querySelectorAll('div[data-type="front-matter"]').forEach((el) => {
+    const anchor = byElement?.get(el);
+    if (anchor) byElement!.delete(el);
+    el.remove();
+  });
+
+  // 标题加锚点，供目录跳转
+  const headings = [...tpl.content.querySelectorAll<HTMLElement>('h1,h2,h3,h4,h5,h6')];
+  const headingIds = headings.map((heading, i) => {
+    if (!heading.id) heading.id = `blue-h-${i + 1}`;
+    return heading.id;
+  });
+
+  tpl.content.querySelectorAll('div[data-type="toc"]').forEach((el) => {
+    if (!headings.length) { el.remove(); return; }
+    const nav = document.createElement('nav');
+    nav.className = 'blue-toc';
+    const title = document.createElement('strong');
+    title.textContent = '目录';
+    const list = document.createElement('ol');
+    headings.forEach((heading, i) => {
+      const li = document.createElement('li');
+      li.className = `blue-toc-l${heading.tagName.slice(1)}`;
+      const link = document.createElement('a');
+      link.href = `#${headingIds[i]}`;
+      link.textContent = heading.textContent || '';
+      li.append(link);
+      list.append(li);
+    });
+    nav.append(title, list);
+    const anchor = byElement?.get(el);
+    if (anchor) byElement!.set(nav, anchor);
+    el.replaceWith(nav);
+  });
+
+  // 脚注：正文引用变编号链接，文末定义汇总成脚注区
+  const refs = [...tpl.content.querySelectorAll<HTMLElement>('sup[data-type="footnote-ref"]')];
+  const defs = [...tpl.content.querySelectorAll<HTMLElement>('div[data-type="footnote-def"]')];
+  if (defs.length) {
+    const section = document.createElement('section');
+    section.className = 'blue-footnotes';
+    const ol = document.createElement('ol');
+    defs.forEach((def, idx) => {
+      const index = Number(def.dataset.index || idx + 1);
+      const label = def.dataset.label || String(index);
+      const text = decodeRawHtmlB64(def.dataset.textB64 || '');
+      const li = document.createElement('li');
+      li.id = `blue-fn-${index}`;
+      li.dataset.label = label;
+      li.innerHTML = mdHtmlParser.renderInline(text, { footnotes: [] });
+      const back = document.createElement('a');
+      back.className = 'blue-footnote-back';
+      back.href = `#blue-fnref-${index}`;
+      back.textContent = '↩';
+      li.append(' ', back);
+      ol.append(li);
+      const anchor = byElement?.get(def);
+      if (anchor) byElement!.delete(def);
+      def.remove();
+    });
+    section.append(ol);
+    tpl.content.append(section);
+    const seen = new Set<string>();
+    refs.forEach((ref) => {
+      const index = Number(ref.dataset.index || 0);
+      const id = `blue-fnref-${index}`;
+      const link = document.createElement('a');
+      link.href = `#blue-fn-${index}`;
+      if (!seen.has(id)) {
+        link.id = id;
+        seen.add(id);
+      }
+      link.textContent = String(index);
+      ref.replaceChildren(link);
+      ref.removeAttribute('data-type');
+      ref.removeAttribute('data-label');
+      ref.removeAttribute('data-index');
+      ref.className = 'blue-footnote-ref';
+    });
+  }
+}
+
 function cleanTemplate(markdown: string, opts: { resolveImgSrc?: (src: string) => string; renderMath?: boolean }, anchors?: PreviewAnchor[]) {
   const html = renderMarkdownCore(markdown, !!opts.renderMath, !!anchors);
   const tpl = document.createElement('template');
@@ -720,6 +1061,8 @@ function cleanTemplate(markdown: string, opts: { resolveImgSrc?: (src: string) =
     }
     el.replaceWith(frag.content);
   });
+  enhanceTyporaNodes(tpl, byElement);
+
   if (opts.renderMath) {
     tpl.content.querySelectorAll<HTMLElement>('[data-latex]').forEach((el) => {
       const displayMode = el.dataset.type === 'math-block';

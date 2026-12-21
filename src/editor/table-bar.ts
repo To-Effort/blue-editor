@@ -4,6 +4,8 @@ import type { Editor } from '@tiptap/core';
 import { TextSelection } from '@tiptap/pm/state';
 import { findTable, type FindNodeResult } from '@tiptap/pm/tables';
 import { iconSvg, type IconName } from '../utils/icons';
+import { normalizeLinkHref } from '../utils/link';
+import { setColumnAlign } from './typoraExtensions';
 
 export class TableToolbarController {
   private el: HTMLElement;
@@ -86,7 +88,23 @@ export class TableToolbarController {
 
     this.addSeparator();
 
-    // 删除行列组（当前项目未引入 TextAlign 扩展，不展示无效对齐指令）
+    // 列对齐组：Typora 风格 | :--- | ---: |，整列统一生效
+    this.addActionButton('alignLeft', '左对齐', '当前列左对齐', () =>
+      setColumnAlign(this.editor, 'left')
+    );
+    this.addActionButton('alignCenter', '居中', '当前列居中对齐', () =>
+      setColumnAlign(this.editor, 'center')
+    );
+    this.addActionButton('alignRight', '右对齐', '当前列右对齐', () =>
+      setColumnAlign(this.editor, 'right')
+    );
+    this.addActionButton('alignLeft', '清除', '清除当前列对齐方式', () =>
+      setColumnAlign(this.editor, null)
+    );
+
+    this.addSeparator();
+
+    // 删除行列组
     this.addActionButton(
       'delRow',
       '删行',
@@ -186,7 +204,7 @@ export class TableToolbarController {
   }
 }
 
-type FormatKey = 'bold' | 'italic' | 'strike' | 'code' | 'link';
+type FormatKey = 'bold' | 'italic' | 'strike' | 'highlight' | 'superscript' | 'subscript' | 'underline' | 'code' | 'link';
 
 export class BubbleToolbarController {
   private el: HTMLElement;
@@ -224,6 +242,10 @@ export class BubbleToolbarController {
       { key: 'bold', icon: 'bold', title: '加粗 (Ctrl+B)', run: () => this.editor.chain().focus().toggleBold().run() },
       { key: 'italic', icon: 'italic', title: '斜体 (Ctrl+I)', run: () => this.editor.chain().focus().toggleItalic().run() },
       { key: 'strike', icon: 'strike', title: '删除线', run: () => this.editor.chain().focus().toggleStrike().run() },
+      { key: 'highlight', icon: 'highlight', title: '高亮 (Ctrl+Shift+H)', run: () => this.editor.chain().focus().toggleMark('highlight').run() },
+      { key: 'superscript', icon: 'superscript', title: '上标 ^文字^', run: () => this.editor.chain().focus().toggleMark('superscript').run() },
+      { key: 'subscript', icon: 'subscript', title: '下标 ~文字~', run: () => this.editor.chain().focus().toggleMark('subscript').run() },
+      { key: 'underline', icon: 'underline', title: '下划线 ++文字++', run: () => this.editor.chain().focus().toggleMark('underline').run() },
       { key: 'code', icon: 'code', title: '行内代码', run: () => this.editor.chain().focus().toggleCode().run() },
     ];
 
@@ -338,7 +360,7 @@ export class BubbleToolbarController {
   }
 
   private syncActiveStates(): void {
-    const keys: FormatKey[] = ['bold', 'italic', 'strike', 'code', 'link'];
+    const keys: FormatKey[] = ['bold', 'italic', 'strike', 'highlight', 'superscript', 'subscript', 'underline', 'code', 'link'];
     for (const k of keys) {
       const btn = this.formatButtons.get(k);
       if (!btn) continue;
@@ -383,14 +405,6 @@ export class BubbleToolbarController {
     }
   }
 
-  private normalizeUrl(raw: string): string {
-    // 先看首段，避免把目录中的文件名当成域名。
-    const host = raw.split(/[/?#]/, 1)[0];
-    if (/\.(?:md|markdown|mdown|txt|html?|pdf|docx?)$/i.test(host)) return raw;
-    const domain = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::\d{1,5})?$/i;
-    return domain.test(host) ? `https://${raw}` : raw;
-  }
-
   private applyLink(): void {
     const raw = this.linkInput.value.trim();
     const range = this.savedRange;
@@ -403,7 +417,7 @@ export class BubbleToolbarController {
       return;
     }
 
-    const href = this.normalizeUrl(raw);
+    const href = normalizeLinkHref(raw);
     const chain = this.editor.chain();
     if (range) {
       chain.setTextSelection(range);

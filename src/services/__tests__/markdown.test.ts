@@ -282,6 +282,20 @@ describe('editorJsonToMarkdown', () => {
     expect([...root.querySelectorAll('li')].map(item => item.textContent)).toEqual(['1. 测试', '# 文档']);
   });
 
+  it('多选清单里的链接在 Markdown 往返后仍然保留', () => {
+    const saved = editorJsonToMarkdown({ content: [{ type: 'taskList', content: [{
+      type: 'taskItem',
+      attrs: { checked: true },
+      content: [{ type: 'paragraph', content: [
+        { type: 'text', text: '已读 ' },
+        { type: 'text', text: '指南', marks: [{ type: 'link', attrs: { href: 'docs/guide.md' } }] },
+      ] }],
+    }] }] });
+    expect(saved).toBe('- [x] 已读 [指南](docs/guide.md)\n');
+    const root = parseFragment(markdownToEditorHtml(saved));
+    expect(root.querySelector('li[data-checked="true"] a')?.getAttribute('href')).toBe('docs/guide.md');
+  });
+
   it('空文档返回空串，图片宽度属性不影响 Markdown 输出', () => {
     expect(editorJsonToMarkdown({ type: 'doc', content: [] })).toBe('');
     expect(
@@ -332,5 +346,44 @@ describe('markdownToCleanHtml 与原始 HTML 预览', () => {
       resolveImgSrc: (src) => `asset:///docs/${src}`,
     });
     expect(html).toContain('src="asset:///docs/images/a.png"');
+  });
+});
+
+describe('局部字号的 Markdown 往返', () => {
+  it('专用标记进入编辑器 HTML 与纯净预览', () => {
+    const md = '甲{24}乙{/}丙';
+    expect(parseFragment(markdownToEditorHtml(md)).querySelector('span[style*="font-size:24px"]')?.textContent).toBe('乙');
+    expect(markdownToCleanHtml(md)).toContain('<span style="font-size:24px">乙</span>');
+  });
+
+  it('普通行内 HTML 仍按原样转义，不会被吞字', () => {
+    const html = markdownToEditorHtml('甲<span onclick="alert(1)">乙</span>丙');
+    expect(html).toContain('&lt;span onclick="alert(1)"&gt;');
+    expect(html).toContain('&lt;/span&gt;');
+    expect(parseFragment(html).querySelector('span')).toBeNull();
+  });
+
+  it('转义后的字面 {24} 与 {/} 不会被误当成字号标记', () => {
+    const root = parseFragment(markdownToEditorHtml('原文 \\{24\\} 和 \\{/\\}'));
+    expect(root.textContent).toContain('{24}');
+    expect(root.textContent).toContain('{/}');
+    expect(root.querySelector('span')).toBeNull();
+  });
+
+  it('编辑器 JSON 序列化为专用标记，越界字号被丢弃', () => {
+    const doc: JSONContent = {
+      type: 'doc',
+      content: [{
+        type: 'paragraph',
+        content: [
+          { type: 'text', text: '甲' },
+          { type: 'text', text: '乙', marks: [{ type: 'localFontSize', attrs: { size: 24 } }] },
+          { type: 'text', text: '丙', marks: [{ type: 'localFontSize', attrs: { size: 999 } }] },
+        ],
+      }],
+    };
+    const md = editorJsonToMarkdown(doc);
+    expect(md).toContain('甲{24}乙{/}丙');
+    expect(md).not.toContain('999');
   });
 });
