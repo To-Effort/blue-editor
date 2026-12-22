@@ -58,7 +58,7 @@
         <a href="#download">全部下载方式 <span aria-hidden="true">↓</span></a>
       <div class="install-shortcuts"><button data-copy="scoop" aria-label="复制 Scoop 安装命令"><svg><use href="#copy"/></svg>Scoop</button><button data-copy="brew" aria-label="复制 Homebrew 安装命令"><svg><use href="#copy"/></svg>Homebrew</button></div>
       </div>
-      <div class="facts"><span><b data-size="windows">3.33 MB</b> 安装包</span><span>纯本地免登录</span><span>Windows &amp; macOS</span><span>MIT 开源</span></div>
+      <div class="facts"><span><b data-size="windows">5.16 MB</b> 安装包</span><span>纯本地免登录</span><span>Windows &amp; macOS</span><span>MIT 开源</span></div>
     </section>
     <section id="try" class="workbench" data-mode="daily" aria-label="在线试写">
       <div class="toolbar">
@@ -106,7 +106,7 @@
     <section class="section" id="speed">
       <div><h2>安装包更小，长文打开更快</h2>
         <div class="chart" aria-label="青卷 与旧版对比">
-          <strong>Windows 安装包</strong><span><meter value="3.33" max="111"></meter>3.33 MB</span><span><meter value="111" max="111"></meter>111 MB</span>
+          <strong>Windows 安装包</strong><span><meter value="5.16" max="111"></meter>5.16 MB</span><span><meter value="111" max="111"></meter>111 MB</span>
           <strong>载入 175 KB 长文</strong><span><meter value="0.3" max="5"></meter>约 0.3 秒</span><span><meter value="5" max="5"></meter>约 5 秒</span>
         </div>
         <small class="legend">青卷 <span>旧版 v0.5.6（Electron）</span>单键响应约 4 ms</small>
@@ -114,17 +114,18 @@
       <div class="privacy"><h2>文件只保存在本机</h2><p>直接读写电脑上的文件，草稿和历史版本也保存在本机。无需账号，写作不连云端，断网也能继续。</p><p>无广告，无遥测。源代码按 <a href="https://github.com/To-Effort/qingjuan/blob/main/LICENSE">MIT 许可</a> 开放。</p></div>
     </section>
     <section class="section" id="download">
-      <div class="release"><h2>下载 青卷</h2><a href="https://github.com/To-Effort/qingjuan/releases/latest"><span id="version">v1.9.0</span> · <time>2026-12-21</time> 发布 ↗</a></div>
-      <!-- 静态兜底链接指向 v1.9.0 已发布资产；联机时 app.js 会优先切到青卷新资产名。 -->
+      <div class="release"><h2>下载 青卷</h2><a href="https://github.com/To-Effort/qingjuan/releases/latest"><span id="version">v1.9.1</span> · <time>2026-12-22</time> 发布 ↗</a></div>
+      <!-- 静态兜底链接指向 v1.9.1 已发布资产；联机时 app.js 会优先切到青卷新资产名。 -->
       <div class="packages">
         <article><h3><svg><use href="#win"/></svg>Windows</h3>
-          <a id="windows" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.0/Qingjuan_1.9.0_x64-setup.exe">NSIS 安装包 · x64 <span data-size="windows">3.33 MB</span><svg><use href="#down"/></svg></a>
-          <a id="portable" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.0/Qingjuan-1.9.0-portable.exe">免安装绿色版 · x64 <span data-size="portable">6.77 MB</span><svg><use href="#down"/></svg></a>
+          <a id="windows" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.1/Qingjuan_1.9.1_x64-setup.exe">NSIS 安装包 · x64 <span data-size="windows">5.16 MB</span><svg><use href="#down"/></svg></a>
+          <a id="portable" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.1/Qingjuan-1.9.1-portable.exe">免安装绿色版 · x64 <span data-size="portable">6.82 MB</span><svg><use href="#down"/></svg></a>
           <button data-copy="scoop"><svg><use href="#copy"/></svg>复制 Scoop 安装命令</button>
+          <small>Windows 7 也能安装：安装包已内置 WebView2 引导程序；若电脑完全不能联网，请先手动安装 WebView2 运行时。</small>
         </article>
         <article><h3><svg><use href="#apple"/></svg>macOS</h3>
-          <a id="silicon" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.0/Qingjuan_1.9.0_aarch64.dmg">Apple Silicon · .dmg <span data-size="silicon">5.5 MB</span><svg><use href="#down"/></svg></a>
-          <a id="intel" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.0/Qingjuan_1.9.0_x64.dmg">Intel · .dmg <span data-size="intel">5.7 MB</span><svg><use href="#down"/></svg></a>
+          <a id="silicon" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.1/Qingjuan_1.9.1_aarch64.dmg">Apple Silicon · .dmg <span data-size="silicon">5.5 MB</span><svg><use href="#down"/></svg></a>
+          <a id="intel" class="package" href="https://github.com/To-Effort/qingjuan/releases/download/v1.9.1/Qingjuan_1.9.1_x64.dmg">Intel · .dmg <span data-size="intel">5.7 MB</span><svg><use href="#down"/></svg></a>
           <button data-copy="brew"><svg><use href="#copy"/></svg>复制 Homebrew 安装命令</button>
           <small>首次打开若提示无法验证开发者，请到「系统设置 → 隐私与安全性」点「仍要打开」。</small>
         </article>
