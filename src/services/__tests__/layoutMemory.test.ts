@@ -7,7 +7,7 @@ import {
 
 describe('浏览器预览', () => {
   it.each(['null', '"不是设置对象"', '[]', '[1]', '42', 'false', '{bad json'])('异常设置 %s 按默认值运行，不覆盖原文', async raw => {
-    const key = 'blue-editor-v1-settings';
+    const key = 'qingjuan-v1-settings';
     localStorage.setItem(key, raw);
     try {
       expect(await bridge.settingsGet()).toEqual({});

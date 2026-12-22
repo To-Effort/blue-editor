@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="src-tauri/icons/app-icon.svg" width="64" alt="Blue Editor">
+  <img src="src-tauri/icons/app-icon.svg" width="64" alt="Qingjuan">
 </p>
 
-<h1 align="center">Blue Editor</h1>
+<h1 align="center">Qingjuan</h1>
 
 <p align="center">
   A fast, local Markdown editor for WYSIWYG writing and publishing<br>
@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://betterblueblue.github.io/blue-editor/"><img src="https://img.shields.io/badge/Website-Live%20Demo-2f5bd6?style=flat-square" alt="Website and Live Demo"></a>
-  <a href="https://github.com/betterblueblue/blue-editor/releases/latest"><img src="https://img.shields.io/github/v/release/betterblueblue/blue-editor?style=flat-square&label=Latest%20Release&color=2f5bd6" alt="Latest Release"></a>
+  <a href="https://betterblueblue.github.io/qingjuan/"><img src="https://img.shields.io/badge/Website-Live%20Demo-2f5bd6?style=flat-square" alt="Website and Live Demo"></a>
+  <a href="https://github.com/To-Effort/qingjuan/releases/latest"><img src="https://img.shields.io/github/v/release/To-Effort/qingjuan?style=flat-square&label=Latest%20Release&color=2f5bd6" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-2f5bd6?style=flat-square" alt="Windows and macOS">
-  <img src="https://img.shields.io/github/license/betterblueblue/blue-editor?style=flat-square&color=2f5bd6" alt="MIT License">
+  <img src="https://img.shields.io/github/license/To-Effort/qingjuan?style=flat-square&color=2f5bd6" alt="MIT License">
 </p>
 
 <div align="center">
@@ -23,7 +23,7 @@
 </div>
 
 <p align="center">
-  <a href="https://betterblueblue.github.io/blue-editor/">Website &amp; Live Demo</a> ·
+  <a href="https://betterblueblue.github.io/qingjuan/">Website &amp; Live Demo</a> ·
   <a href="#features">Features</a> ·
   <a href="#screenshots">Screenshots</a> ·
   <a href="#download-and-installation">Install</a> ·
@@ -32,15 +32,15 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-![Blue Editor v1.3.0 demo: the Open-Book page layout, switching between six redrawn themes, typography overlays, and WYSIWYG writing](docs/screenshots/demo.gif)
+![Qingjuan v1.3.0 demo: the Open-Book page layout, switching between six redrawn themes, typography overlays, and WYSIWYG writing](docs/screenshots/demo.gif)
 
 ## Features
 
-Blue Editor reads and writes local Markdown files. You can work offline without an account. Using the system webview keeps the native desktop installer around 3.3 MB.
+Qingjuan reads and writes local Markdown files. You can work offline without an account. Using the system webview keeps the native desktop installer around 3.3 MB.
 
 ### Two writing modes
 
-In a music player, you browse playlists and organize your library in one view. When you just want to listen, you switch to a view of the record spinning on a turntable. The song keeps playing. Blue Editor borrows that idea: the tools you need to sort through your notes can step aside once you get writing.
+In a music player, you browse playlists and organize your library in one view. When you just want to listen, you switch to a view of the record spinning on a turntable. The song keeps playing. Qingjuan borrows that idea: the tools you need to sort through your notes can step aside once you get writing.
 
 **The everyday workspace** is your playlist view. A compact toolbar keeps common actions handy. A single row at the top of the sidebar gives you access to a nested file tree, workspace search, and a collapsible outline. Look up a note as you write, or jump between sections as you rework a long draft.
 
@@ -60,7 +60,7 @@ The light themes are Porcelain (青瓷), Cinnabar (笺纸), and Gazette (刊物)
 
 ### From draft to publication
 
-- **Local history**: Blue Editor saves drafts automatically, keeps up to 100 snapshots, and watches for changes made by other apps. Compare edits line by line before restoring a version.
+- **Local history**: Qingjuan saves drafts automatically, keeps up to 100 snapshots, and watches for changes made by other apps. Compare edits line by line before restoring a version.
 - **WYSIWYG editing**: Type `/` to insert a block or select text to add a link. Preview equations live with KaTeX and read code with syntax highlighting. Fix Chinese punctuation and spacing in one click, then undo the entire pass with `Ctrl+Z`.
 - **Native Mermaid diagrams**: Write a `` ```mermaid `` code block directly in your document to draw 9 common diagram types, including flowcharts, sequence diagrams, state diagrams, class diagrams, ER diagrams, Gantt charts, mind maps, Git graphs, and pie charts. You can also insert ready-made examples from the `/` menu or the `Ctrl+K` command palette. Diagrams load on demand, so documents without diagrams stay light and open instantly, and their colors follow all six themes as well as the system light/dark mode. Diagrams can be exported to images, PDF, single-file HTML, and Word.
 - **Publish across platforms**: Check the layout in a 375 px mobile preview, then copy formatted text for WeChat Official Accounts, Zhihu, or Juejin in one click. The WeChat format turns external links into footnotes. Turn a selection into a 2× PNG quote card for Xiaohongshu or WeChat Moments.
@@ -87,7 +87,7 @@ The light themes are Porcelain (青瓷), Cinnabar (笺纸), and Gazette (刊物)
 
 ## Download and Installation
 
-You can also visit the [product website](https://betterblueblue.github.io/blue-editor/) to try the editor in your browser, switch between all six themes, and get the recommended installer for your OS.
+You can also visit the [product website](https://betterblueblue.github.io/qingjuan/) to try the editor in your browser, switch between all six themes, and get the recommended installer for your OS.
 
 ### One-line install with a package manager (recommended)
 
@@ -95,26 +95,26 @@ You can also visit the [product website](https://betterblueblue.github.io/blue-e
 
 ```bash
 brew tap betterblueblue/tap
-brew install --cask blue-editor
+brew install --cask qingjuan
 ```
 
 **Windows (Scoop)**
 
 ```powershell
 scoop bucket add betterblueblue https://github.com/betterblueblue/scoop-bucket
-scoop install betterblueblue/blue-editor
+scoop install To-Effort/qingjuan
 ```
 
 ### Download manually
 
-Get the latest build from [GitHub Releases](https://github.com/betterblueblue/blue-editor/releases/latest):
+Get the latest build from [GitHub Releases](https://github.com/To-Effort/qingjuan/releases/latest):
 
 | Platform | Installer |
 | --- | --- |
 | Windows x64 | NSIS installer · portable `.exe` |
 | macOS | Apple Silicon `.dmg` · Intel `.dmg` |
 
-> macOS builds are ad-hoc signed and not yet Apple notarized. If Gatekeeper blocks the first launch, try opening the app once and then click **Open Anyway** in **System Settings → Privacy & Security** (or run `xattr -cr "/Applications/Blue Editor.app"` in Terminal). In-app updates do not require re-signing.
+> macOS builds are ad-hoc signed and not yet Apple notarized. If Gatekeeper blocks the first launch, try opening the app once and then click **Open Anyway** in **System Settings → Privacy & Security** (or run `xattr -cr "/Applications/Qingjuan.app"` in Terminal). In-app updates do not require re-signing.
 
 ## Keyboard Shortcuts
 
@@ -177,7 +177,7 @@ The older version included heavier features such as ECharts and Pandoc-based aca
 
 - Least privilege and strict CSP: only the necessary Tauri capabilities are enabled, `object-src` and `frame-src` are disabled, and external links open in the system browser.
 - Download safety: only `https://` and official GitHub domains are allowed, filenames are validated against path traversal, and downloads are written to `.part` before an atomic save.
-- Fully local: no account, cloud sync, or telemetry. Settings, drafts, and version snapshots live in `%APPDATA%\blue.editor.v1\` (or `~/Library/Application Support/blue.editor.v1/` on macOS).
+- Fully local: no account, cloud sync, or telemetry. Settings, drafts, and version snapshots live in `%APPDATA%\cn.qingjuan.editor\` (or `~/Library/Application Support/cn.qingjuan.editor/` on macOS). Upgrading from the earlier Blue Editor automatically migrates the old `blue.editor.v1` folder without deleting it.
 
 </details>
 

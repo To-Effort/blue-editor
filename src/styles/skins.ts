@@ -1,5 +1,5 @@
 /**
- * Blue Editor 皮肤元数据定义、旧版皮肤兼容迁移与查询工具
+ * 青卷 皮肤元数据定义、旧版皮肤兼容迁移与查询工具
  */
 
 export type SkinId = 'porcelain' | 'paper' | 'editorial' | 'midnight' | 'obsidian' | 'dusk';

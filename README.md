@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231e315c'/%3E%3Cstop offset='1' stop-color='%23080d1a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='url(%23g)'/%3E%3Cpath d='M48 14 C47 28 40 40 29 46 C24 49 20 50 16 50 L48 14 Z' fill='%23c4daff'/%3E%3Cpath d='M48 14 C36 15 26 23 21 35 C18 40 17 45 16 50 L48 14 Z' fill='%23ffffff'/%3E%3Cpath d='M17 49 L37 27' stroke='%232e58f5' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" width="64" alt="Blue Editor">
+  <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231e315c'/%3E%3Cstop offset='1' stop-color='%23080d1a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='url(%23g)'/%3E%3Cpath d='M48 14 C47 28 40 40 29 46 C24 49 20 50 16 50 L48 14 Z' fill='%23c4daff'/%3E%3Cpath d='M48 14 C36 15 26 23 21 35 C18 40 17 45 16 50 L48 14 Z' fill='%23ffffff'/%3E%3Cpath d='M17 49 L37 27' stroke='%232e58f5' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" width="64" alt="青卷">
 </p>
 
-<h1 align="center">Blue Editor</h1>
+<h1 align="center">青卷</h1>
 
 <p align="center">
   轻快的本地 Markdown 编辑器，所见即所得，写完就能排版发布<br>
@@ -10,10 +10,10 @@
 </p>
 
 <p align="center">
-  <a href="https://betterblueblue.github.io/blue-editor/"><img src="https://img.shields.io/badge/Website-Live%20Demo-2f5bd6?style=flat-square" alt="官网与在线试写"></a>
-  <a href="https://github.com/betterblueblue/blue-editor/releases/latest"><img src="https://img.shields.io/github/v/release/betterblueblue/blue-editor?style=flat-square&label=Latest%20Release&color=2f5bd6" alt="Latest Release"></a>
+  <a href="https://betterblueblue.github.io/qingjuan/"><img src="https://img.shields.io/badge/Website-Live%20Demo-2f5bd6?style=flat-square" alt="官网与在线试写"></a>
+  <a href="https://github.com/To-Effort/qingjuan/releases/latest"><img src="https://img.shields.io/github/v/release/To-Effort/qingjuan?style=flat-square&label=Latest%20Release&color=2f5bd6" alt="Latest Release"></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-2f5bd6?style=flat-square" alt="Windows and macOS">
-  <img src="https://img.shields.io/github/license/betterblueblue/blue-editor?style=flat-square&color=2f5bd6" alt="MIT License">
+  <img src="https://img.shields.io/github/license/To-Effort/qingjuan?style=flat-square&color=2f5bd6" alt="MIT License">
 </p>
 
 <div align="center">
@@ -23,7 +23,7 @@
 </div>
 
 <p align="center">
-  <a href="https://betterblueblue.github.io/blue-editor/">官网与在线试写</a> ·
+  <a href="https://betterblueblue.github.io/qingjuan/">官网与在线试写</a> ·
   <a href="#核心特性">核心特性</a> ·
   <a href="#界面预览">界面预览</a> ·
   <a href="#下载与安装">下载安装</a> ·
@@ -32,15 +32,15 @@
   <a href="CHANGELOG.md">更新日志</a>
 </p>
 
-![Blue Editor v1.3.0 实机演示：「开卷」书页感界面、六套重绘皮肤切换、排版浮层与所见即所得写作](docs/screenshots/demo.gif)
+![青卷 v1.3.0 实机演示：「开卷」书页感界面、六套重绘皮肤切换、排版浮层与所见即所得写作](docs/screenshots/demo.gif)
 
 ## 核心特性
 
-Blue Editor 直接读写本地 Markdown 文件，不用注册，断网也能写。它使用系统自带的浏览器内核，原生桌面安装包约 3.3 MB。
+青卷 直接读写本地 Markdown 文件，不用注册，断网也能写。它使用系统自带的浏览器内核，原生桌面安装包约 3.3 MB。
 
 ### 两种写作模式
 
-在音乐播放器里，找歌、整理曲库时看歌单列表，想好好听一首歌，就切到黑胶唱片播放页。换了画面，歌还在接着放。Blue Editor 借了这个思路：整理资料时顺手的工具，写到兴头上，不必一直摆在眼前。
+在音乐播放器里，找歌、整理曲库时看歌单列表，想好好听一首歌，就切到黑胶唱片播放页。换了画面，歌还在接着放。青卷 借了这个思路：整理资料时顺手的工具，写到兴头上，不必一直摆在眼前。
 
 **日常工作台**就像歌单列表，适合边查边写。工具栏只留常用操作，侧栏顶部一行就能切换多级文件树、工作区搜索和可折叠的文章大纲。整理资料时可以直接搜笔记，改长文结构时点大纲里的标题就能跳到那一节。
 
@@ -87,7 +87,7 @@ Blue Editor 直接读写本地 Markdown 文件，不用注册，断网也能写�
 
 ## 下载与安装
 
-你也可以先访问 [产品主页](https://betterblueblue.github.io/blue-editor/) 在线试写、体验六套皮肤，并由页面自动匹配当前系统的安装包。
+你也可以先访问 [产品主页](https://betterblueblue.github.io/qingjuan/) 在线试写、体验六套皮肤，并由页面自动匹配当前系统的安装包。
 
 ### 包管理器一键安装（推荐）
 
@@ -95,26 +95,26 @@ Blue Editor 直接读写本地 Markdown 文件，不用注册，断网也能写�
 
 ```bash
 brew tap betterblueblue/tap
-brew install --cask blue-editor
+brew install --cask qingjuan
 ```
 
 **Windows（Scoop）**
 
 ```powershell
 scoop bucket add betterblueblue https://github.com/betterblueblue/scoop-bucket
-scoop install betterblueblue/blue-editor
+scoop install To-Effort/qingjuan
 ```
 
 ### 手动下载安装包
 
-前往 [GitHub Releases](https://github.com/betterblueblue/blue-editor/releases/latest) 下载最新版本：
+前往 [GitHub Releases](https://github.com/To-Effort/qingjuan/releases/latest) 下载最新版本：
 
 | 平台 | 安装包 |
 | --- | --- |
 | Windows x64 | NSIS 安装包 · 免安装绿色版 `.exe` |
 | macOS | Apple Silicon `.dmg` · Intel `.dmg` |
 
-> macOS 版本使用本地临时签名，尚未经过 Apple 公证。首次打开若被系统提示「无法验证开发者」，先尝试打开一次，再到「系统设置 → 隐私与安全性」点击「仍要打开」（或在终端执行 `xattr -cr "/Applications/Blue Editor.app"`）即可；应用内自动更新后无需重新签名。
+> macOS 版本使用本地临时签名，尚未经过 Apple 公证。首次打开若被系统提示「无法验证开发者」，先尝试打开一次，再到「系统设置 → 隐私与安全性」点击「仍要打开」（或在终端执行 `xattr -cr "/Applications/Qingjuan.app"`）即可；应用内自动更新后无需重新签名。
 
 ## 常用快捷键
 
@@ -177,7 +177,7 @@ npm run tauri:release       # 签名发布构建
 
 - 最小权限与严格 CSP：仅开放必要 Tauri 能力，禁用 `object-src` 与 `frame-src`，外部链接交给系统浏览器。
 - 下载安全：仅允许 `https://` 与 GitHub 官方域名，校验文件名防路径穿越，先保存为 `.part` 临时文件，下载完成后再原子重命名。
-- 完全本地：无账号、无云端同步、无埋点遥测；配置、草稿与版本快照保存在 `%APPDATA%\blue.editor.v1\`（macOS 为 `~/Library/Application Support/blue.editor.v1/`）。
+- 完全本地：无账号、无云端同步、无埋点遥测；配置、草稿与版本快照保存在 `%APPDATA%\cn.qingjuan.editor\`（macOS 为 `~/Library/Application Support/cn.qingjuan.editor/`）；从旧版升级时会自动把 `%APPDATA%\blue.editor.v1\` 中的原有数据迁入，旧目录保留不删。
 
 </details>
 

@@ -51,7 +51,7 @@ it('不支持弹出层时仍按时显示和隐藏', () => {
 it('通过系统浏览器打开项目地址', async () => {
   const open = vi.spyOn(bridge, 'openExternal').mockResolvedValue(undefined);
   await openProjectRepo();
-  expect(open).toHaveBeenCalledWith('https://github.com/betterblueblue/blue-editor');
+  expect(open).toHaveBeenCalledWith('https://github.com/To-Effort/qingjuan');
 });
 
 it('优先向剪贴板写入完整推荐文案', async () => {

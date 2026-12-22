@@ -340,7 +340,7 @@ function drawCard() {
   ctx.fillStyle = color('accent');
   ctx.fillRect(36, 241, 34, 2);
   ctx.font = `14px ${style.getPropertyValue('--font-ui')}`;
-  ctx.fillText(article.querySelector('h2')?.textContent || 'Blue Editor', 36, 272, 285);
+  ctx.fillText(article.querySelector('h2')?.textContent || '青卷', 36, 272, 285);
   canvas.setAttribute('aria-label', `金句卡片：${excerpt.slice(0, 70)}`);
 }
 document.addEventListener('skinchange', () => { if (mode === 'card') drawCard(); });
@@ -349,7 +349,7 @@ $('#save').addEventListener('click', () => {
     if (!blob) return notify('未能生成图片，请重试');
     const link = element('a');
     link.href = URL.createObjectURL(blob);
-    link.download = 'Blue Editor 金句.png';
+    link.download = '青卷 金句.png';
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 30000);
   }, 'image/png');

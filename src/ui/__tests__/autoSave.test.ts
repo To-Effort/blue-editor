@@ -260,7 +260,7 @@ it.each(['primary', 'secondary', 'cancel'] as const)('处理旧实例的同名�
 it.each(['无直装包', '验证失败'])('%s时更新弹窗只提供 GitHub 发布页，不显示内部报错', async mode => {
   const { bridge } = await boot();
   const updater = await import('../../services/updater');
-  const htmlUrl = 'https://github.com/betterblueblue/blue-editor/releases/tag/v2.0.0';
+  const htmlUrl = 'https://github.com/To-Effort/qingjuan/releases/tag/v2.0.0';
   const url = mode === '无直装包' ? null : `${htmlUrl}/setup.exe`;
   vi.spyOn(updater, 'checkForUpdates').mockResolvedValue({
     mode: 'manual', hasUpdate: true, currentVersion: '1', latestVersion: '2.0.0', releaseName: '',

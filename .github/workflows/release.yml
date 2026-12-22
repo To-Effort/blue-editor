@@ -1,4 +1,4 @@
-# Blue Editor 云端多平台构建与发布（手动触发仅产出 Artifacts，不发布 Release）
+# 青卷（Qingjuan）云端多平台构建与发布（手动触发仅产出 Artifacts，不发布 Release）
 # 手动触发：只构建并上传 Actions Artifacts，不创建 Release
 # 推送 v* 标签：构建全部平台并发布 Release（含统一 latest.json）
 name: 云端多平台构建
@@ -13,7 +13,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: blue-editor-release-${{ github.ref }}
+  group: qingjuan-release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -29,13 +29,13 @@ jobs:
             platform: macos
             targets: "aarch64-apple-darwin, x86_64-apple-darwin"
             cache_key: macos-dual
-            artifact_name: blue-editor-macos
+            artifact_name: qingjuan-macos
           - name: Windows x64
             os: windows-latest
             platform: windows
             targets: "x86_64-pc-windows-msvc"
             cache_key: windows-x64
-            artifact_name: blue-editor-windows-x64
+            artifact_name: qingjuan-windows-x64
     env:
       # 缺少更新私钥时只允许非发版构建
       TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -128,15 +128,15 @@ jobs:
                 echo "错误：未在 $REL/bundle/dmg/ 找到 $TARGET 架构的 .dmg 产物" >&2
                 exit 1
               fi
-              cp "${dmgs[0]}" "$OUT/Blue-Editor_${VER}_${TAG}.dmg"
+              cp "${dmgs[0]}" "$OUT/Qingjuan_${VER}_${TAG}.dmg"
               if [ "$SIGNED" != true ]; then continue; fi
               tarballs=("$REL/bundle/macos/"*.app.tar.gz)
               if [ "${#tarballs[@]}" -eq 0 ]; then
                 echo "错误：未在 $REL/bundle/macos/ 找到 $TARGET 架构的 .app.tar.gz 产物" >&2
                 exit 1
               fi
-              cp "${tarballs[0]}" "$OUT/Blue-Editor_${VER}_${TAG}.app.tar.gz"
-              cp "${tarballs[0]}.sig" "$OUT/Blue-Editor_${VER}_${TAG}.app.tar.gz.sig"
+              cp "${tarballs[0]}" "$OUT/Qingjuan_${VER}_${TAG}.app.tar.gz"
+              cp "${tarballs[0]}.sig" "$OUT/Qingjuan_${VER}_${TAG}.app.tar.gz.sig"
             done
           else
             REL="src-tauri/target/x86_64-pc-windows-msvc/release"
@@ -146,12 +146,12 @@ jobs:
               exit 1
             fi
             NSIS="${nsises[0]}"
-            cp "$NSIS" "$OUT/Blue-Editor_${VER}_x64-setup.exe"
+            cp "$NSIS" "$OUT/Qingjuan_${VER}_x64-setup.exe"
             if [ "$SIGNED" = true ]; then
               test -s "$NSIS.sig"
-              cp "$NSIS.sig" "$OUT/Blue-Editor_${VER}_x64-setup.exe.sig"
+              cp "$NSIS.sig" "$OUT/Qingjuan_${VER}_x64-setup.exe.sig"
             fi
-            cp "$REL/blue-editor.exe" "$OUT/Blue-Editor-${VER}-portable.exe"
+            cp "$REL/qingjuan.exe" "$OUT/Qingjuan-${VER}-portable.exe"
           fi
           ls -lh "$OUT"
 
@@ -195,13 +195,13 @@ jobs:
           for spec in aarch64:arm64 x64:x86_64; do
             TAG=${spec%%:*}
             ARCH=${spec##*:}
-            BASE="dist-assets/Blue-Editor_${VER}_${TAG}"
+            BASE="dist-assets/Qingjuan_${VER}_${TAG}"
             test -s "$BASE.dmg"
             hdiutil verify "$BASE.dmg"
             MOUNT="$WORK/mount-$TAG"
             mkdir "$MOUNT"
             hdiutil attach -readonly -nobrowse -mountpoint "$MOUNT" "$BASE.dmg"
-            verify_app "$MOUNT/Blue Editor.app" "$ARCH"
+            verify_app "$MOUNT/Qingjuan.app" "$ARCH"
             hdiutil detach "$MOUNT"
             MOUNT=''
 
@@ -216,7 +216,7 @@ jobs:
               awk -F '\t' -v ver="$VER" '/^trusted comment: / {for (i=2; i<=NF; i++) if ($i == "version:" ver) ok=1} END {exit !ok}' "$WORK/update.minisig"
               mkdir "$WORK/$TAG"
               tar -xzf "$TAR" -C "$WORK/$TAG"
-              verify_app "$WORK/$TAG/Blue Editor.app" "$ARCH"
+              verify_app "$WORK/$TAG/Qingjuan.app" "$ARCH"
             fi
           done
 
@@ -291,13 +291,13 @@ jobs:
           };
           const latest = {
             version: ver,
-            notes: notes || `Blue Editor v${ver}`,
+            notes: notes || `青卷 v${ver}`,
             pub_date: new Date().toISOString(),
             platforms: {
-              'darwin-aarch64': platform(`Blue-Editor_${ver}_aarch64.app.tar.gz`),
-              'darwin-x86_64': platform(`Blue-Editor_${ver}_x64.app.tar.gz`),
-              'windows-x86_64': platform(`Blue-Editor_${ver}_x64-setup.exe`),
-              'windows-x86_64-nsis': platform(`Blue-Editor_${ver}_x64-setup.exe`)
+              'darwin-aarch64': platform(`Qingjuan_${ver}_aarch64.app.tar.gz`),
+              'darwin-x86_64': platform(`Qingjuan_${ver}_x64.app.tar.gz`),
+              'windows-x86_64': platform(`Qingjuan_${ver}_x64-setup.exe`),
+              'windows-x86_64-nsis': platform(`Qingjuan_${ver}_x64-setup.exe`)
             }
           };
           fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify(latest, null, 2));

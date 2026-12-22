@@ -35,7 +35,7 @@ export interface UpdateProgress {
   text: string;
 }
 
-const RELEASES_URL = 'https://github.com/betterblueblue/blue-editor/releases';
+const RELEASES_URL = 'https://github.com/To-Effort/qingjuan/releases';
 
 /** 原生版本读取失败时，与浏览器预览一样使用本次构建的版本。 */
 export function getUpdateVersion(): Promise<string> {
@@ -46,7 +46,7 @@ export function getUpdateVersion(): Promise<string> {
 export function isPlaceholderReleaseNotes(notes?: string | null, version?: string | null): boolean {
   const text = notes?.trim();
   if (!text) return true;
-  const heading = text.replace(/^#{1,6}[ \t]+/, '').replace(/^Blue Editor[ \t]+/i, '');
+  const heading = text.replace(/^#{1,6}[ \t]+/, '').replace(/^(?:青卷|Blue Editor)[ \t]+/i, '');
   const ver = version?.trim().replace(/^v+/i, '');
   return Boolean(ver && heading.replace(/^v/i, '') === ver)
     || /^v?\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?$/i.test(heading);

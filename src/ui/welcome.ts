@@ -2,7 +2,7 @@
 
 import { PROJECT_REPO_URL } from './projectShare';
 
-export const WELCOME_MD = `# 欢迎使用 Blue Editor
+export const WELCOME_MD = `# 欢迎使用青卷
 
 极轻、极快、完全本地的**所见即所得**中文 Markdown 写作与发布台。
 
@@ -26,7 +26,7 @@ export const WELCOME_MD = `# 欢迎使用 Blue Editor
 
 \`\`\`typescript
 const greet = (name: string) => \`Hello, \${name}!\`;
-console.log(greet('Blue Editor'));
+console.log(greet('青卷'));
 \`\`\`
 
 ## 所见即所得表格（点击表格任意单元格浮出操作条）
@@ -47,6 +47,6 @@ $$
 
 ---
 
-> 如果觉得 Blue Editor 顺手，欢迎到 [GitHub](${PROJECT_REPO_URL}) 点个 Star，或推荐给同样常用 Markdown 的朋友和同事。
+> 如果觉得青卷顺手，欢迎到 [GitHub](${PROJECT_REPO_URL}) 点个 Star，或推荐给同样常用 Markdown 的朋友和同事。
 `;
 

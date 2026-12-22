@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 import { bridge } from '../bridge';
 import { checkGithubOnly, formatAssetSize, formatUpdateNotesFallback, isPlaceholderReleaseNotes, isVerificationError } from '../updater';
 
-const releaseNotes = '# Blue Editor v1.2.1\n\n- 优化界面布局\n- 修复更新提醒';
+const releaseNotes = '# 青卷 v1.2.1\n\n- 优化界面布局\n- 修复更新提醒';
 
 describe('isPlaceholderReleaseNotes', () => {
-  it.each([undefined, null, '', ' \r\n\t', 'Blue Editor v1.2.1', 'v1.3.0', '  ## V1.2.1  ', '1.2.1'])('识别占位：%j', (notes) => {
+  it.each([undefined, null, '', ' \r\n\t', '青卷 v1.2.1', 'Blue Editor v1.2.1', 'v1.3.0', '  ## V1.2.1  ', '1.2.1'])('识别占位：%j', (notes) => {
     expect(isPlaceholderReleaseNotes(notes, '1.2.1')).toBe(true);
   });
 
   it('没有传入版本时也能识别纯版本标题', () => {
+    expect(isPlaceholderReleaseNotes('青卷 v1.2.1')).toBe(true);
     expect(isPlaceholderReleaseNotes('Blue Editor v1.2.1')).toBe(true);
   });
 
@@ -26,7 +27,7 @@ describe('formatUpdateNotesFallback', () => {
   });
 
   it('缺少说明时提示如何更新，并避免重复的 v', () => {
-    expect(formatUpdateNotesFallback({ latestVersion: ' v1.2.1 ', releaseNotes: 'Blue Editor v1.2.1' }))
+    expect(formatUpdateNotesFallback({ latestVersion: ' v1.2.1 ', releaseNotes: '青卷 v1.2.1' }))
       .toBe('已发布 v1.2.1 新版本。你可以直接更新，或前往 GitHub 查看完整变更。');
   });
 
@@ -39,7 +40,7 @@ describe('手动更新', () => {
   it.each([
     [null, null], [null, 'installer.dmg'], ['https://example.org/installer.dmg', null],
   ])('附件信息不完整时仅提供发布页，地址 %s，文件名 %s', async (downloadUrl, assetName) => {
-    const htmlUrl = 'https://github.com/betterblueblue/blue-editor/releases/tag/v2.0.0';
+    const htmlUrl = 'https://github.com/To-Effort/qingjuan/releases/tag/v2.0.0';
     const release = vi.spyOn(bridge, 'checkGithubRelease').mockResolvedValue({
       htmlUrl, currentVersion: '1', latestVersion: 'v2.0.0', hasUpdate: true,
       releaseName: '', releaseNotes: '', publishedAt: '', downloadUrl, assetName, assetSize: 123,

@@ -44,16 +44,16 @@ for (const [id, name, page, panel, accent] of skins) {
     }
     button.addEventListener('click', () => {
       setSkin(id);
-      try { localStorage.setItem('blue-editor:skin', id); } catch { /* 禁用存储时仅本页生效。 */ }
+      try { localStorage.setItem('qingjuan:skin', id); } catch { /* 禁用存储时仅本页生效。 */ }
     });
     parent.append(button);
   }
 }
-try { setSkin(localStorage.getItem('blue-editor:skin')); } catch { setSkin('porcelain'); }
+try { setSkin(localStorage.getItem('qingjuan:skin') || localStorage.getItem('blue-editor:skin')); } catch { setSkin('porcelain'); }
 
 const commands = {
-  scoop: 'scoop bucket add betterblueblue https://github.com/betterblueblue/scoop-bucket\nscoop install betterblueblue/blue-editor',
-  brew: 'brew tap betterblueblue/tap\nbrew install --cask blue-editor',
+  scoop: 'scoop bucket add betterblueblue https://github.com/betterblueblue/scoop-bucket\nscoop install To-Effort/qingjuan',
+  brew: 'brew tap betterblueblue/tap\nbrew install --cask qingjuan',
 };
 for (const button of $$('[data-copy]')) {
   button.addEventListener('click', async () => {
@@ -93,40 +93,56 @@ if (platform === 'macOS' || (/^Mac/i.test(platform) && navigator.maxTouchPoints 
 }
 showQuickDownload();
 
-const repo = 'betterblueblue/blue-editor';
-const cacheKey = 'blue-editor:latest';
+const repo = 'To-Effort/qingjuan';
+const cacheKey = 'qingjuan:latest';
 const fallback = $('#version').textContent;
 function applyRelease(release) {
   const { tag_name: tag, published_at: date, assets } = release || {};
   if (!/^v\d+\.\d+\.\d+$/.test(tag) || tag.localeCompare(fallback, 'en', { numeric: true }) < 0 ||
       typeof date !== 'string' || !/^\d{4}-\d\d-\d\dT/.test(date) || !Number.isFinite(Date.parse(date)) || !Array.isArray(assets)) return false;
   const v = tag.slice(1);
-  const names = {
-    windows: `Blue-Editor_${v}_x64-setup.exe`,
-    portable: `Blue-Editor-${v}-portable.exe`,
-    silicon: `Blue-Editor_${v}_aarch64.dmg`,
-    intel: `Blue-Editor_${v}_x64.dmg`,
-  };
+  // 优先使用青卷新资产名，同时兼容改名前的已发布资产，避免升级过渡期出现坏链。
+  const nameSets = [
+    {
+      windows: `Qingjuan_${v}_x64-setup.exe`,
+      portable: `Qingjuan-${v}-portable.exe`,
+      silicon: `Qingjuan_${v}_aarch64.dmg`,
+      intel: `Qingjuan_${v}_x64.dmg`,
+    },
+    {
+      windows: `Blue-Editor_${v}_x64-setup.exe`,
+      portable: `Blue-Editor-${v}-portable.exe`,
+      silicon: `Blue-Editor_${v}_aarch64.dmg`,
+      intel: `Blue-Editor_${v}_x64.dmg`,
+    },
+  ];
   // 仅在本次发布的四个官方安装包全部可用后，才替换整组链接和体积。
-  const files = [];
-  for (const [id, name] of Object.entries(names)) {
-    const url = `https://github.com/${repo}/releases/download/${tag}/${name}`;
-    const asset = assets.find(item => item?.name === name && item.browser_download_url === url);
-    if (!asset || !Number.isSafeInteger(asset.size) || asset.size <= 0) return false;
-    files.push({id, url, size: `${(asset.size / 1048576).toFixed(2)} MB`});
+  for (const names of nameSets) {
+    const files = [];
+    for (const [id, name] of Object.entries(names)) {
+      const url = `https://github.com/${repo}/releases/download/${tag}/${name}`;
+      const asset = assets.find(item => item?.name === name && item.browser_download_url === url);
+      if (!asset || !Number.isSafeInteger(asset.size) || asset.size <= 0) {
+        files.length = 0;
+        break;
+      }
+      files.push({id, url, size: `${(asset.size / 1048576).toFixed(2)} MB`});
+    }
+    if (!files.length) continue;
+    for (const {id, url, size} of files) {
+      $(`#${id}`).href = url;
+      for (const el of $$(`[data-size="${id}"]`)) el.textContent = size;
+    }
+    $('#version').textContent = tag;
+    $('time').textContent = date.slice(0, 10);
+    showQuickDownload();
+    return true;
   }
-  for (const {id, url, size} of files) {
-    $(`#${id}`).href = url;
-    for (const el of $$(`[data-size="${id}"]`)) el.textContent = size;
-  }
-  $('#version').textContent = tag;
-  $('time').textContent = date.slice(0, 10);
-  showQuickDownload();
-  return true;
+  return false;
 }
 async function syncRelease() {
   try {
-    if (Number(sessionStorage.getItem('blue-editor:retry-after')) > Date.now()) return;
+    if (Number(sessionStorage.getItem('qingjuan:retry-after')) > Date.now()) return;
     const cached = JSON.parse(sessionStorage.getItem(cacheKey));
     if (cached && Date.now() - cached.saved < 900000 && applyRelease(cached.release)) return;
   } catch { /* 存储不可用或数据损坏时重新请求。 */ }
@@ -140,7 +156,7 @@ async function syncRelease() {
       const now = Date.now();
       const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
       const retry = reset > now ? Math.min(reset, now + 3600000) : now + 300000;
-      sessionStorage.setItem('blue-editor:retry-after', String(retry));
+      sessionStorage.setItem('qingjuan:retry-after', String(retry));
       return;
     }
     if (!response.ok) return;

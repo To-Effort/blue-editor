@@ -60,7 +60,7 @@ async fn render_html_to_pdf(
     emit_prog(45, "正在启动离屏排版引擎…");
 
     let off = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(blank_url))
-        .title("Blue Editor PDF")
+        .title("青卷 PDF")
         .inner_size(794.0, 1123.0)
         .visible(false)
         .skip_taskbar(true)

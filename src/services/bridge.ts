@@ -125,14 +125,16 @@ export const wasSettingsLoadFailed = () => settingsLoadFailed;
 
 const pendingSettings = new Set<Promise<void>>();
 
-const LS_SETTINGS = 'blue-editor-v1-settings';
+const LS_SETTINGS = 'qingjuan-v1-settings';
+const LEGACY_LS_SETTINGS = 'blue-editor-v1-settings';
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
   v !== null && typeof v === 'object' && !Array.isArray(v);
 
 // 缺少设置可正常新建；格式损坏时只用默认值运行，避免自动保存覆盖原文。
 function readLocalSettings(): AppSettings | null {
   try {
-    const value: unknown = JSON.parse(localStorage.getItem(LS_SETTINGS) ?? '{}');
+    const raw = localStorage.getItem(LS_SETTINGS) ?? localStorage.getItem(LEGACY_LS_SETTINGS) ?? '{}';
+    const value: unknown = JSON.parse(raw);
     return isPlainObject(value) ? value : null;
   } catch {
     return null;
@@ -143,12 +145,13 @@ export const isTauri = (): boolean =>
   typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
 /** 纯浏览器演示模式下的主题存储（id → { name, css }） */
-const LS_THEMES = 'blue-editor-v1-themes';
+const LS_THEMES = 'qingjuan-v1-themes';
+const LEGACY_LS_THEMES = 'blue-editor-v1-themes';
 const MAX_THEME_CSS_BYTES = 512 * 1024;
 
 function readLocalThemes(): Record<string, { name: string; css: string }> {
   try {
-    const raw = JSON.parse(localStorage.getItem(LS_THEMES) || '{}');
+    const raw = JSON.parse(localStorage.getItem(LS_THEMES) || localStorage.getItem(LEGACY_LS_THEMES) || '{}');
     return raw && typeof raw === 'object' ? raw : {};
   } catch {
     return {};
@@ -178,7 +181,7 @@ function localThemeMetas(): CustomThemeMeta[] {
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-const THEME_TEMPLATE = `/* Blue Editor 自定义 CSS 主题示例（适配新版变量并兼容旧变量）
+const THEME_TEMPLATE = `/* 青卷 自定义 CSS 主题示例（适配新版变量并兼容旧变量）
    若做暗色主题，请加上 color-scheme: dark; ，界面滚动条与表单会自动切到暗色。 */
 :root {
   color-scheme: light;

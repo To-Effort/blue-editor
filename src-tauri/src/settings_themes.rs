@@ -493,7 +493,7 @@ fn themes_create_template_in_dir(dir: &Path) -> Result<CustomThemeMeta, String> 
     let id = "custom-template";
     let path = theme_file_in_dir(dir, id)?;
     if !path.exists() {
-        let template = r##"/* Blue Editor 自定义 CSS 主题示例（适配新版 Token 与向后兼容旧变量）
+        let template = r##"/* 青卷 自定义 CSS 主题示例（适配新版 Token 与向后兼容旧变量）
    保存到本机应用数据目录 themes/ 下即可在调色盘或设置中心选用。
    若做暗色主题，请加上 color-scheme: dark; ，界面滚动条与表单会自动切到暗色。 */
 :root {

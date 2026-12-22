@@ -103,7 +103,7 @@ function renderUpdateDialog(info: UpdateInfo, checking = false): void {
   const [title, subtitle] = {
     checking: ['正在检查更新', '正在查询最新正式版本…'],
     available: ['发现新版本', ''],
-    current: ['已是最新版本', `Blue Editor ${curText} · 当前已是最新正式版`],
+    current: ['已是最新版本', `青卷 ${curText} · 当前已是最新正式版`],
     offline: ['暂时无法连接更新服务', '请检查网络后重试，或前往发布页查看。'],
   }[state];
   $('upd-title').textContent = title;

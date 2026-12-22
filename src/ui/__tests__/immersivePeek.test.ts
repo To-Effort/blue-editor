@@ -172,7 +172,7 @@ it('真实入口：版心预设与设置页同步，弹窗和查找优先，Esc 
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   vi.stubGlobal('requestAnimationFrame', () => 0);
-  localStorage.setItem('blue-editor-v1-settings', 'null');
+  localStorage.setItem('qingjuan-v1-settings', 'null');
   try {
     await import('../../main');
     await vi.waitFor(() => expect(document.querySelector('#btn-version')!.textContent).toMatch(/^v\d/));
@@ -191,7 +191,7 @@ it('真实入口：版心预设与设置页同步，弹窗和查找优先，Esc 
     }
     expect(stage.classList.contains('has-wings')).toBe(true);
     expect(stage.style.getPropertyValue('--wing-opening')).toBe('1128px');
-    expect(localStorage.getItem('blue-editor-v1-settings')).toBe('null');
+    expect(localStorage.getItem('qingjuan-v1-settings')).toBe('null');
     expect(document.querySelector('#chapter-name')?.textContent).toBe('大纲目录');
     const open = () => document.activeElement!.dispatchEvent(key('j', { ctrlKey: true }));
     const menu = document.querySelector<HTMLElement>('.peek-menu')!;
@@ -220,7 +220,7 @@ it('真实入口：版心预设与设置页同步，弹窗和查找优先，Esc 
     open();
     expect(menu.hidden).toBe(false);
   } finally {
-    localStorage.removeItem('blue-editor-v1-settings');
+    localStorage.removeItem('qingjuan-v1-settings');
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }

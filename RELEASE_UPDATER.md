@@ -1,10 +1,10 @@
-# Blue Editor 发版与自动更新签名指南
+# 青卷 发版与自动更新签名指南
 
 本项目采用「双保险」在线更新：方案 1 为 Tauri 官方应用内自动更新（需签名），方案 2 为 Rust 原生 GitHub Releases 检查 + 应用内下载安装包兜底。日常本地开发**不需要任何密钥**，普通 `npm run build` / `npx.cmd tauri build` 均可直接通过。
 
 ## 一、生成签名密钥（仅发版时需要）
 
-在项目目录外执行（**私钥绝不提交进仓库**）：
+已有签名密钥请继续沿用原文件名 `blue-editor.key`，不要重新生成，否则旧版本客户端会因公钥不匹配而无法自动升级。新环境才需在项目目录外执行（**私钥绝不提交进仓库**）：
 
 ```powershell
 npx.cmd tauri signer generate -w "$env:USERPROFILE\.tauri\blue-editor.key"
@@ -38,9 +38,9 @@ npm run tauri:release
 ```powershell
 $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
 $bundle = 'src-tauri/target/release/bundle/nsis'
-$installer = "Blue Editor_${version}_x64-setup.exe"
+$installer = "青卷_${version}_x64-setup.exe"
 $assetName = $installer.Replace(' ', '-')
-$url = "https://github.com/betterblueblue/blue-editor/releases/download/v$version/$assetName"
+$url = "https://github.com/To-Effort/qingjuan/releases/download/v$version/$assetName"
 @{
     version = $version
     platforms = @{
@@ -56,9 +56,9 @@ $url = "https://github.com/betterblueblue/blue-editor/releases/download/v$versio
 
 ## 四、发布到 GitHub Releases
 
-在 `https://github.com/betterblueblue/blue-editor/releases/new` 新建版本：
+在 `https://github.com/To-Effort/qingjuan/releases/new` 新建版本：
 
-1. 上传 NSIS 安装包，发布附件命名为 `Blue-Editor_1.0.0_x64-setup.exe`，与清单中的名称一致；
+1. 上传 NSIS 安装包，发布附件命名为 `Qingjuan_1.0.0_x64-setup.exe`，与清单中的名称一致；
 2. 上传 `latest.json`（方案 1 自动更新清单，内容里的 `url` 指向安装包下载地址）；
 3. 填写版本说明并发布。Electron `v0.5.x` 用户可从发布页下载安装包，Tauri 自动更新从 `v1.0.0` 开始使用。
 
@@ -78,9 +78,9 @@ $url = "https://github.com/betterblueblue/blue-editor/releases/download/v$versio
 
 | 平台 | Runner | Target | 产物 |
 | --- | --- | --- | --- |
-| macOS Apple Silicon | `macos-latest` | `aarch64-apple-darwin` | `Blue-Editor_<ver>_aarch64.dmg` |
-| macOS Intel | `macos-latest` | `x86_64-apple-darwin` | `Blue-Editor_<ver>_x64.dmg` |
-| Windows x64 | `windows-latest` | `x86_64-pc-windows-msvc` | `Blue-Editor_<ver>_x64-setup.exe` + `Blue-Editor-<ver>-portable.exe` |
+| macOS Apple Silicon | `macos-latest` | `aarch64-apple-darwin` | `Qingjuan_<ver>_aarch64.dmg` |
+| macOS Intel | `macos-latest` | `x86_64-apple-darwin` | `Qingjuan_<ver>_x64.dmg` |
+| Windows x64 | `windows-latest` | `x86_64-pc-windows-msvc` | `Qingjuan_<ver>_x64-setup.exe` + `Qingjuan-<ver>-portable.exe` |
 
 ### 触发方式
 
@@ -103,7 +103,7 @@ $url = "https://github.com/betterblueblue/blue-editor/releases/download/v$versio
 无苹果开发者签名时，用户首次打开需执行：
 
 ```bash
-xattr -cr "/Applications/Blue Editor.app"
+xattr -cr "/Applications/青卷.app"
 ```
 
 随后正常双击即可。若后续购买开发者证书，可在 Workflow 中补充 `APPLE_CERTIFICATE`、`APPLE_SIGNING_IDENTITY` 等签名与公证凭据。

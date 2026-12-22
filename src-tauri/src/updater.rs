@@ -99,11 +99,16 @@ fn safe_installer_url(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-const RELEASE_PREFIX: &str = "https://github.com/betterblueblue/blue-editor/releases/download/v";
+const RELEASE_PREFIX: &str = "https://github.com/To-Effort/qingjuan/releases/download/v";
+/// 仓库改名前的下载前缀；GitHub 会自动 301 到新仓库，老客户端仍需能识别升级包。
+const LEGACY_RELEASE_PREFIX: &str = "https://github.com/betterblueblue/blue-editor/releases/download/v";
 
 // 首次请求只接受本项目正式版本的附件，签名固定与安装包同目录、同名。
 fn release_version<'a>(url: &'a str, name: &str) -> Option<&'a str> {
-    let (version, file) = url.strip_prefix(RELEASE_PREFIX)?.split_once('/')?;
+    let rest = url
+        .strip_prefix(RELEASE_PREFIX)
+        .or_else(|| url.strip_prefix(LEGACY_RELEASE_PREFIX))?;
+    let (version, file) = rest.split_once('/')?;
     if version.split('.').count() != 3 || !version.split('.').all(|s| s.parse::<u64>().is_ok())
         || file != name || safe_file_name(file) != file || safe_installer_url(url).is_err()
         || ![".exe", ".msi", ".dmg"].iter().any(|ext| file.to_ascii_lowercase().ends_with(ext))
@@ -179,9 +184,9 @@ fn safe_file_name(name: &str) -> String {
     if cleaned.is_empty() {
         // 兜底文件名按平台区分，避免 macOS 下载到 .exe
         if cfg!(target_os = "macos") {
-            "blue-editor.dmg".to_string()
+            "qingjuan.dmg".to_string()
         } else {
-            "blue-editor-setup.exe".to_string()
+            "qingjuan-setup.exe".to_string()
         }
     } else {
         cleaned
@@ -283,8 +288,8 @@ pub async fn check_github_release(app: tauri::AppHandle) -> Result<GithubRelease
     let current = app.package_info().version.to_string();
     // 网络请求放到阻塞线程，避免检查更新时卡住 UI
     tauri::async_runtime::spawn_blocking(move || {
-        let url = "https://api.github.com/repos/betterblueblue/blue-editor/releases/latest";
-        let agent = format!("Blue-Editor/{current}");
+        let url = "https://api.github.com/repos/To-Effort/qingjuan/releases/latest";
+        let agent = format!("Qingjuan/{current}");
 
         let resp = ureq::get(url)
             .timeout(Duration::from_secs(10))
@@ -315,7 +320,7 @@ pub async fn check_github_release(app: tauri::AppHandle) -> Result<GithubRelease
             release_name: data["name"].as_str().unwrap_or("").to_string(),
             release_notes: data["body"].as_str().unwrap_or("").to_string(),
             published_at: data["published_at"].as_str().unwrap_or("").to_string(),
-            html_url: data["html_url"].as_str().unwrap_or("https://github.com/betterblueblue/blue-editor/releases").to_string(),
+            html_url: data["html_url"].as_str().unwrap_or("https://github.com/To-Effort/qingjuan/releases").to_string(),
             download_url: preferred.as_ref().map(|(_, u, _)| u.clone()),
             asset_name: preferred.as_ref().map(|(n, _, _)| n.clone()),
             asset_size: preferred.as_ref().map(|(_, _, s)| *s),
@@ -347,7 +352,7 @@ pub async fn download_and_launch_installer(
     let _ = fs::create_dir_all(&dir);
     let target = dir.join(&file_name);
     let part_path = dir.join(format!("{file_name}.{}.{}.part", std::process::id(), crate::common::now_ms()));
-    let agent = format!("Blue-Editor/{current}");
+    let agent = format!("Qingjuan/{current}");
 
     let progress_app = app.clone();
     let emit_progress = move |pct: u8, downloaded: u64, total: u64, text: &str| {
@@ -505,10 +510,10 @@ mod semver_tests {
 
     #[test]
     fn installer_url_whitelist() {
-        assert!(safe_installer_url("https://github.com/betterblueblue/blue-editor/releases/download/v1.0.1/setup.exe").is_ok());
+        assert!(safe_installer_url("https://github.com/To-Effort/qingjuan/releases/download/v1.0.1/setup.exe").is_ok());
         assert!(safe_installer_url("https://objects.githubusercontent.com/github-production-release-asset/1.exe").is_ok());
         assert!(safe_installer_url("https://release-assets.githubusercontent.com/a.exe").is_ok());
-        assert!(safe_installer_url("http://github.com/betterblueblue/blue-editor/setup.exe").is_err());
+        assert!(safe_installer_url("http://github.com/To-Effort/qingjuan/setup.exe").is_err());
         assert!(safe_installer_url("https://github.com.evil.com/setup.exe").is_err());
         assert!(safe_installer_url("https://github.com@evil.com/setup.exe").is_err());
         assert!(safe_installer_url("https://github.com\\@evil.com/setup.exe").is_err());
@@ -543,7 +548,7 @@ mod release_asset_tests {
         let sig = STANDARD.encode("untrusted comment: signature from tauri secret key\nRUTX5qZvdPSepPF2zsjvP/L/TQtBLRnWRvaq+4omK1UEugtQp/USrGiI1v762sDy3id3aor7bRC9ETyeot6lMHHrWoZ5hjUM1Qc=\ntrusted comment: timestamp:1791649051\tfile:payload\tversion:2.0.0\nDDq2CLOEl5cQmC2eJRHlnZPVViOZsu1CjpPKQoei4A/XBfkDqGO0B+QMrcrHgEQ5qV3mne75tdFWhJpqUXh9AA==");
         let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let other_key = config["plugins"]["updater"]["pubkey"].as_str().unwrap();
-        let root = std::env::temp_dir().join(format!("blue-update-{}-{}", std::process::id(), crate::common::now_ms()));
+        let root = std::env::temp_dir().join(format!("qingjuan-update-{}-{}", std::process::id(), crate::common::now_ms()));
         fs::create_dir(&root).unwrap();
         let part = root.join("installer.part");
         let target = root.join("installer.exe");
@@ -577,17 +582,26 @@ mod release_asset_tests {
 
     #[test]
     fn rejects_unsigned_or_cross_release_pairs() {
-        for (name, os) in [("blue.dmg", "macos"), ("blue-setup.exe", "windows")] {
+        for (name, os) in [("qingjuan.dmg", "macos"), ("qingjuan-setup.exe", "windows")] {
             let mut list = assets(&[name]);
             assert!(pick_release_asset(&list[..1], os, "x86_64").is_none());
             list[1]["browser_download_url"] = json!(format!("{}2.0.0/{name}.sig", super::RELEASE_PREFIX));
             assert!(pick_release_asset(&list, os, "x86_64").is_none());
         }
         for url in ["https://github.com/other/repo/releases/download/v2.0.0/setup.exe",
-            "https://github.com/betterblueblue/blue-editor/releases/download/v2.0.0/other.exe",
-            "https://github.com/betterblueblue/blue-editor/releases/download/v2.0.0/setup.exe?file=.sig"] {
+            "https://github.com/To-Effort/qingjuan/releases/download/v2.0.0/other.exe",
+            "https://github.com/To-Effort/qingjuan/releases/download/v2.0.0/setup.exe?file=.sig"] {
             assert!(release_version(url, "setup.exe").is_none());
         }
+    }
+
+    #[test]
+    fn legacy_release_prefix_is_accepted_for_smooth_upgrade() {
+        let asset = "Qingjuan_1.9.0_x64-setup.exe";
+        let old = format!("https://github.com/betterblueblue/blue-editor/releases/download/v1.9.0/{asset}");
+        let new = format!("https://github.com/To-Effort/qingjuan/releases/download/v1.9.0/{asset}");
+        assert_eq!(release_version(&old, asset), Some("1.9.0"));
+        assert_eq!(release_version(&new, asset), Some("1.9.0"));
     }
 
     fn assets(names: &[&str]) -> Vec<serde_json::Value> {
@@ -598,7 +612,7 @@ mod release_asset_tests {
                 json!({
                     "name": n,
                     "browser_download_url": format!(
-                        "https://github.com/betterblueblue/blue-editor/releases/download/v1.0.3/{n}"
+                        "https://github.com/To-Effort/qingjuan/releases/download/v1.0.3/{n}"
                     ),
                     "size": 1024,
                 })

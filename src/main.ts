@@ -1,4 +1,4 @@
-// Blue Editor 主控入口：标签页、文件读写、排版与各 UI 模块总装
+// 青卷（Qingjuan）主控入口：标签页、文件读写、排版与各 UI 模块总装
 
 import 'katex/dist/katex.min.css';
 import './styles/themes.css';
@@ -1516,7 +1516,7 @@ function renderTabBar(): void {
   const active = getActiveTab();
   if (active) {
     const pending = active.dirty || active.missingOnDisk;
-    document.title = `${active.title}${pending ? ' •' : ''} — Blue Editor`;
+    document.title = `${active.title}${pending ? ' •' : ''} — 青卷`;
   }
 }
 

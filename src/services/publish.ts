@@ -564,7 +564,7 @@ export function renderQuoteCard(
   const dw = ctx.measureText(dateStr).width;
   ctx.fillText(dateStr, cx + cw - 68 - dw, cy + ch - 82);
   ctx.font = `600 26px ${pal.font}`;
-  const name = author.trim() || 'Blue Editor';
+  const name = author.trim() || '青卷';
   const available = cw - 136 - dw - 28;
   const shorten = ctx.measureText(name).width > available;
   ctx.fillText(shorten ? ellipsize(ctx, name, available) : name, cx + 68, cy + ch - 82);

@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Blue Editor v1.0 默认窗口权限",
+  "description": "青卷 v1.0 默认窗口权限",
   "windows": ["main"],
   "permissions": [
     "core:default",

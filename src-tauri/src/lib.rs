@@ -1,4 +1,4 @@
-// Blue Editor 后端入口：模块声明、状态注册、应用启动与命令表
+// 青卷（Qingjuan）后端入口：模块声明、状态注册、应用启动与命令表
 
 mod common;
 mod fs_ops;
@@ -53,11 +53,11 @@ pub fn run() {
                 use tauri::menu::{MenuBuilder, MenuItemBuilder, PredefinedMenuItem, SubmenuBuilder};
 
                 let about =
-                    PredefinedMenuItem::about(app, Some("关于 Blue Editor"), None)?;
-                let quit = MenuItemBuilder::with_id("app-quit", "退出 Blue Editor")
+                    PredefinedMenuItem::about(app, Some("关于青卷"), None)?;
+                let quit = MenuItemBuilder::with_id("app-quit", "退出青卷")
                     .accelerator("CmdOrCtrl+Q")
                     .build(app)?;
-                let app_menu = SubmenuBuilder::new(app, "Blue Editor")
+                let app_menu = SubmenuBuilder::new(app, "青卷")
                     .item(&about)
                     .separator()
                     .services()
@@ -170,7 +170,7 @@ pub fn run() {
             watcher::unwatch_file,
         ])
         .build(tauri::generate_context!())
-        .expect("启动 Blue Editor 失败");
+        .expect("启动青卷失败");
 
     app.run(|app_handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {

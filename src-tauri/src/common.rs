@@ -132,11 +132,72 @@ pub fn assets_dir_of(doc_path: &Path) -> PathBuf {
     doc_path.with_file_name(format!("{stem}.assets"))
 }
 
+/// 旧版 Blue Editor 的应用数据目录名（identifier: blue.editor.v1）
+pub const LEGACY_DATA_DIR_NAME: &str = "blue.editor.v1";
+const MIGRATION_MARKER: &str = ".migrated-from-blue-editor-v1";
+
+fn copy_dir_recursive(from: &Path, to: &Path) -> Result<(), String> {
+    fs::create_dir_all(to).map_err(|e| format!("创建迁移目录失败: {e}"))?;
+    for entry in fs::read_dir(from).map_err(|e| format!("读取旧版配置目录失败: {e}"))? {
+        let entry = entry.map_err(|e| format!("读取旧版配置项失败: {e}"))?;
+        let src = entry.path();
+        let dst = to.join(entry.file_name());
+        let kind = entry.file_type().map_err(|e| format!("读取旧版配置项类型失败: {e}"))?;
+        if kind.is_dir() {
+            copy_dir_recursive(&src, &dst)?;
+        } else if kind.is_file() {
+            fs::copy(&src, &dst).map_err(|e| format!("迁移旧版配置失败: {e}"))?;
+        }
+    }
+    Ok(())
+}
+
+/// 将旧版配置/草稿/时光机一次性迁入新版目录，旧目录原样保留以便回退。
+/// 通过「临时目录完整复制 + 原子 rename」避免半迁入；失败时清理临时目录，下次启动重试。
+pub fn migrate_legacy_data_dir(new_dir: &Path) -> Result<(), String> {
+    if new_dir.exists() {
+        return Ok(());
+    }
+    let Some(parent) = new_dir.parent().filter(|p| !p.as_os_str().is_empty()) else {
+        return Ok(());
+    };
+    let legacy = parent.join(LEGACY_DATA_DIR_NAME);
+    if !legacy.is_dir() {
+        return Ok(());
+    }
+    let staging = parent.join(format!(".qingjuan-migrating-{}-{}", std::process::id(), now_ms()));
+    let mut partial_new_dir = false;
+    let result = (|| -> Result<(), String> {
+        copy_dir_recursive(&legacy, &staging)?;
+        fs::write(staging.join(MIGRATION_MARKER), LEGACY_DATA_DIR_NAME)
+            .map_err(|e| format!("写入迁移标记失败: {e}"))?;
+        if new_dir.exists() {
+            return Ok(());
+        }
+        if fs::rename(&staging, new_dir).is_err() && !new_dir.exists() {
+            // 跨卷时 rename 会失败；并发下目标已被创建则不覆盖。
+            partial_new_dir = true;
+            copy_dir_recursive(&staging, new_dir)?;
+            partial_new_dir = false;
+        }
+        Ok(())
+    })();
+    let _ = fs::remove_dir_all(&staging);
+    if result.is_err() && partial_new_dir {
+        // 复制中断时不能留下半迁入的新目录，否则下次启动会误判为已迁移。
+        let _ = fs::remove_dir_all(new_dir);
+    }
+    result
+}
+
 pub fn app_data_dir(app: &tauri::AppHandle) -> Result<PathBuf, String> {
     let dir = app
         .path()
         .app_data_dir()
         .map_err(|e| format!("无法获取应用数据目录: {e}"))?;
+    if !dir.exists() {
+        migrate_legacy_data_dir(&dir)?;
+    }
     fs::create_dir_all(&dir).map_err(|e| format!("创建应用数据目录失败: {e}"))?;
     Ok(dir)
 }
@@ -359,6 +420,51 @@ pub fn get_startup_files(state: tauri::State<'_, OpenedFilesState>) -> Vec<Strin
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn migrates_legacy_app_data_once_and_keeps_legacy_dir() {
+        let root = std::env::temp_dir().join(format!("qingjuan-migrate-{}-{}", std::process::id(), now_ms()));
+        let legacy = root.join(LEGACY_DATA_DIR_NAME);
+        let new_dir = root.join("cn.qingjuan.editor");
+        fs::create_dir_all(legacy.join("drafts")).unwrap();
+        fs::create_dir_all(legacy.join("history").join("abc123")).unwrap();
+        fs::create_dir_all(legacy.join("themes")).unwrap();
+        fs::write(legacy.join("settings.json"), r#"{"skin":"porcelain"}"#).unwrap();
+        fs::write(legacy.join("drafts").join("随笔.md"), "旧版草稿内容").unwrap();
+        fs::write(legacy.join("history").join("abc123").join("1.md"), "旧版快照").unwrap();
+        fs::write(legacy.join("themes").join("松烟.css"), ":root {}").unwrap();
+
+        migrate_legacy_data_dir(&new_dir).unwrap();
+        assert_eq!(fs::read_to_string(new_dir.join("settings.json")).unwrap(), r#"{"skin":"porcelain"}"#);
+        assert_eq!(fs::read_to_string(new_dir.join("drafts").join("随笔.md")).unwrap(), "旧版草稿内容");
+        assert_eq!(fs::read_to_string(new_dir.join("history").join("abc123").join("1.md")).unwrap(), "旧版快照");
+        assert_eq!(fs::read_to_string(new_dir.join("themes").join("松烟.css")).unwrap(), ":root {}");
+        assert!(new_dir.join(MIGRATION_MARKER).is_file());
+        assert!(legacy.join("drafts").join("随笔.md").is_file(), "旧目录必须原样保留");
+
+        // 再次启动不得用旧内容覆盖新目录里已更新的设置。
+        fs::write(new_dir.join("settings.json"), r#"{"skin":"songyan"}"#).unwrap();
+        migrate_legacy_data_dir(&new_dir).unwrap();
+        assert_eq!(fs::read_to_string(new_dir.join("settings.json")).unwrap(), r#"{"skin":"songyan"}"#);
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn migration_skips_when_no_legacy_or_new_dir_exists() {
+        let root = std::env::temp_dir().join(format!("qingjuan-migrate-empty-{}-{}", std::process::id(), now_ms()));
+        let new_dir = root.join("cn.qingjuan.editor");
+        migrate_legacy_data_dir(&new_dir).unwrap();
+        assert!(!new_dir.exists());
+
+        let legacy = root.join(LEGACY_DATA_DIR_NAME);
+        fs::create_dir_all(&legacy).unwrap();
+        fs::write(legacy.join("settings.json"), "旧").unwrap();
+        fs::create_dir_all(&new_dir).unwrap();
+        fs::write(new_dir.join("settings.json"), "新").unwrap();
+        migrate_legacy_data_dir(&new_dir).unwrap();
+        assert_eq!(fs::read_to_string(new_dir.join("settings.json")).unwrap(), "新");
+        fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn validates_shared_directory_before_trimming() {
