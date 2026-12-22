@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="src-tauri/icons/app-icon.svg" width="64" alt="Blue Editor">
+  <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%231e315c'/%3E%3Cstop offset='1' stop-color='%23080d1a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect x='2' y='2' width='60' height='60' rx='15' fill='url(%23g)'/%3E%3Cpath d='M48 14 C47 28 40 40 29 46 C24 49 20 50 16 50 L48 14 Z' fill='%23c4daff'/%3E%3Cpath d='M48 14 C36 15 26 23 21 35 C18 40 17 45 16 50 L48 14 Z' fill='%23ffffff'/%3E%3Cpath d='M17 49 L37 27' stroke='%232e58f5' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E" width="64" alt="Blue Editor">
 </p>
 
 <h1 align="center">Blue Editor</h1>
